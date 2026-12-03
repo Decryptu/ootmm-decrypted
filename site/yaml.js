@@ -93,6 +93,18 @@ function chosenCosmetics(values, { booleans }) {
   return chosen;
 }
 
+// The cosmetics in an ootmm.com export that the form can show: booleans, and the named colors it lists.
+function exportedCosmetics(exported, { booleans, colors, colorNames }) {
+  const cosmetics = exported?.data?.cosmetics ?? exported?.cosmetics;
+  const found = {};
+  if (!cosmetics || typeof cosmetics !== "object") return found;
+  for (const [key, value] of Object.entries(cosmetics)) {
+    if (key in booleans ? typeof value === "boolean"
+      : colors.includes(key) && (value === "default" || value === "random" || value in colorNames)) found[key] = value;
+  }
+  return found;
+}
+
 function playerYaml(name, goal, options = {}) {
   name = name.trim();
   checkName(name);
@@ -161,8 +173,12 @@ if (typeof document !== "undefined") {
   function restoreForm() {
     let data;
     try { data = JSON.parse(localStorage.getItem(FORM_KEY)); } catch { return; }
+    setFields(data);
+  }
+  function setFields(data) {
     if (!data || typeof data !== "object") return;
     for (const field of formFields()) {
+      if (!(fieldKey(field) in data)) continue;
       const value = data[fieldKey(field)];
       if (field.type === "checkbox") { if (typeof value === "boolean") field.checked = value; }
       else if (typeof value === "string" && (field.tagName !== "SELECT" || [...field.options].some((o) => o.value === value))) field.value = value;
@@ -171,6 +187,15 @@ if (typeof document !== "undefined") {
   restoreForm();
   form.addEventListener("input", saveForm);
   form.addEventListener("change", saveForm);
+  // An ootmm.com export also carries the player's cosmetics: show them in the form, where they can still be changed.
+  document.getElementById("ootmm-settings").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      setFields(exportedCosmetics(JSON.parse(await file.text()), (await loadSpecs()).cosmetics));
+      saveForm();
+    } catch { /* the submit reports a bad file */ }
+  });
 
   document.getElementById("yaml-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -225,4 +250,4 @@ if (typeof document !== "undefined") {
   });
 }
 
-if (typeof module !== "undefined") module.exports = { chosenCosmetics, importSettings, playerYaml };
+if (typeof module !== "undefined") module.exports = { chosenCosmetics, exportedCosmetics, importSettings, playerYaml };

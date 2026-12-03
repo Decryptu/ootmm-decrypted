@@ -851,3 +851,27 @@ class TestSharedSeparateShields(OOTxMMTestBase):
         counts = Counter(items.ITEM_BY_NAME[item.name].symbolic_id for item in pool if item.player == self.player)
         for suffix, count in (("SHIELD_DEKU", 8), ("SHIELD_HYLIAN", 6), ("SHIELD_MIRROR", 1)):
             self.assertEqual(counts["SHARED_" + suffix], count)
+
+
+class TestGreatFairyOptions(OOTxMMTestBase):
+    options = {"transcendentFairy": True, "adultMaskMm": True, "progressiveGFS": "progressive",
+               "strayFairyRewardCount": 5, "timeTravelSword": False}
+
+    def test_pool_and_settings(self) -> None:
+        from .. import logic
+        settings = self.world.ootmm_settings
+        pool = logic.transform_pool(["MM_GREAT_FAIRY_SWORD", "MM_SWORD", *logic.extra_items(settings)], settings)
+        self.assertIn("MM_TRANSCENDENT_FAIRY", pool)
+        self.assertIn("MM_MASK_ADULT", pool)
+        self.assertNotIn("MM_GREAT_FAIRY_SWORD", pool)
+        separate = logic.transform_pool(["MM_GREAT_FAIRY_SWORD", "MM_SWORD", *logic.extra_items(settings)],
+                                        {**settings, "progressiveGFS": "separate"})
+        self.assertEqual(pool["MM_SWORD"], separate["MM_SWORD"] + 1)
+        slot = self.world.fill_slot_data()["settings"]
+        self.assertEqual(slot["strayFairyRewardCount"], 5)
+        self.assertFalse(slot["timeTravelSword"])
+
+    def test_stray_fairy_count(self) -> None:
+        conds = repr([c for parents in self.world.logic.checks.values() for _, _, c in parents])
+        self.assertIn("('item', 'MM_STRAY_FAIRY_WF', 5)", conds)
+        self.assertNotIn("('item', 'MM_STRAY_FAIRY_WF', 15)", conds)

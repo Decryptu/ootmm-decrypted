@@ -373,7 +373,7 @@ def GenerateFillFile():
     fill["crossGameSongs"] = CrossGameSongs
     fill["crossGameEquipment"] = CrossGameEquipment
     fill["optionalItems"].update({enable: [item] for enable, item in CrossGameItems.values()})
-    for key in ("shovelOot", "shovelMm", "platinumTokenOot", "platinumTokenMm"):
+    for key in ("shovelOot", "shovelMm", "platinumTokenOot", "platinumTokenMm", "transcendentFairy", "adultMaskMm"):
         match = re.search(r"if\s*\(settings\." + key + r"\) \{\s*this\.addItem\(Items\.(\w+)\);", transform)
         if match is None:
             raise ValueError(f"Missing optional item: {key}")
@@ -397,6 +397,7 @@ def GenerateFillFile():
         "strengthMm": r"settings\.strengthMm",
         "slingshotMm": r"settings\.slingshotMm",
         "zoraKing": r"settings\.zoraKing === 'open'",
+        "progressiveGFS": r"settings\.progressiveGFS === 'progressive'",
     }
     for key, condition in equipment_blocks.items():
         prefix = "else " if key in ("dekuShieldMm", "sticksNutsUpgradesMm", "scalesMm", "strengthMm", "slingshotMm") else ""

@@ -1491,6 +1491,12 @@
   "platinumTokenMm": [
    "MM_PLATINUM_TOKEN"
   ],
+  "transcendentFairy": [
+   "MM_TRANSCENDENT_FAIRY"
+  ],
+  "adultMaskMm": [
+   "MM_MASK_ADULT"
+  ],
   "fairyOcarinaMm": [
    "MM_OCARINA"
   ]
@@ -4409,6 +4415,13 @@
     "replaceItem",
     "SHARED_BOTTLE_RUTO_LETTER",
     "SHARED_BOTTLE_EMPTY"
+   ]
+  ],
+  "progressiveGFS": [
+   [
+    "replaceItem",
+    "MM_GREAT_FAIRY_SWORD",
+    "MM_SWORD"
    ]
   ],
   "extraBottlesOot": [

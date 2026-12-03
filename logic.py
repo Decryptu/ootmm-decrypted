@@ -95,6 +95,12 @@ LULLABY_SETTINGS = {"songGoronOot", "sharedSongGoron", "progressiveGoronLullabyO
 
 POOL_SETTINGS = {"skeletonKeyOot": "OOT_SKELETON_KEY", "skeletonKeyMm": "MM_SKELETON_KEY"}
 
+# The logic dump bakes in OoTMM's default Great Fairy reward count (var STRAY_FAIRY_COUNT); build() swaps in the player's.
+STRAY_FAIRY_ITEMS = {f"MM_STRAY_FAIRY_{dungeon}" for dungeon in ("WF", "SH", "GB", "ST")}
+# Settings with no pool or check effect here: the logic reads strayFairyRewardCount, the ROM timeTravelSword.
+MISC_SETTINGS = {"strayFairyRewardCount", "timeTravelSword"}
+_DEFAULT_STRAY_FAIRY_COUNT = ootxmm_staticdata.OOTxMMSettingDefaults["strayFairyRewardCount"]
+
 
 def normalize_shared_items(settings: Settings) -> Settings:
     """OoTMM enables sharing only when both games' corresponding items are enabled."""
@@ -191,9 +197,12 @@ def _pool_operations(settings: Settings):
         "bombchuBehaviorOot": _value(settings, "bombchuBehaviorOot") == "bagSeparate" and not _value(settings, "sharedBombchu"),
         "bombchuBehaviorMm": _value(settings, "bombchuBehaviorMm") == "bagSeparate" and not _value(settings, "sharedBombchu"),
         "zoraKing": _value(settings, "zoraKing") == "open",
+        "progressiveGFS": _value(settings, "progressiveGFS") == "progressive",
     }
-    before_sharing = ((key, ops) for key, ops in EQUIPMENT_TRANSFORMS.items() if key != "zoraKing")
-    for key, operations in (*before_sharing, *POOL_TRANSFORMS.items(), ("zoraKing", EQUIPMENT_TRANSFORMS["zoraKing"])):
+    # OoTMM's transform runs these after sharing: a shared Great Fairy Sword is not made progressive.
+    after_sharing = ("zoraKing", "progressiveGFS")
+    before_sharing = ((key, ops) for key, ops in EQUIPMENT_TRANSFORMS.items() if key not in after_sharing)
+    for key, operations in (*before_sharing, *POOL_TRANSFORMS.items(), *((key, EQUIPMENT_TRANSFORMS[key]) for key in after_sharing)):
         if enabled.get(key, _value(settings, key)):
             for op, source, target, *requires in operations:
                 if all(_value(settings, required) == value for required, value in
@@ -452,7 +461,12 @@ class _Specializer:
             # Only settings and tricks are negated, so the child is already true or false.
             return not self(node[1], age)
         if node[0] == "item":
-            return node[1] in self.items and ("item", node[1], node[2])
+            count = node[2]
+            if node[1] in STRAY_FAIRY_ITEMS and count == _DEFAULT_STRAY_FAIRY_COUNT:
+                count = _value(self.settings, "strayFairyRewardCount")
+                if count <= 0:
+                    return True
+            return node[1] in self.items and ("item", node[1], count)
         if node[0] == "event":
             return (self.events is None or node[1] in self.events) and ("event", node[1])
         if node[0] == "count_unique":
@@ -590,7 +604,7 @@ class Logic:
                 _items(cond, self.items)
 
 # Conditions and optional pool items both change the specialized graph.
-LOGIC_SETTINGS = sorted({node[1] for node in _nodes if isinstance(node, list) and node[0] == "setting"} | set(POOL_TRANSFORMS) | set(EQUIPMENT_TRANSFORMS) | ITEM_POOL_SETTINGS | set(POOL_SETTINGS) | set(OPTIONAL_ITEM_SETTINGS) | set(SHARED_ITEM_SETTINGS) | set(KEY_RING_SETTINGS) | LULLABY_SETTINGS | {"smallKeyShuffleHideout"})
+LOGIC_SETTINGS = sorted({node[1] for node in _nodes if isinstance(node, list) and node[0] == "setting"} | set(POOL_TRANSFORMS) | set(EQUIPMENT_TRANSFORMS) | ITEM_POOL_SETTINGS | set(POOL_SETTINGS) | set(OPTIONAL_ITEM_SETTINGS) | set(SHARED_ITEM_SETTINGS) | set(KEY_RING_SETTINGS) | LULLABY_SETTINGS | {"smallKeyShuffleHideout", "strayFairyRewardCount"})
 
 _cache: dict[tuple, Logic] = {}
 

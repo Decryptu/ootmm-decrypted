@@ -138,9 +138,13 @@ PortedPool = SharedPoolTransforms + [enable for enable, _ in CrossGameItems.valu
 PortedPool += EquipmentPoolSettings
 PortedPool += ["bronzeScale", "bombchuBehaviorOot", "bombchuBehaviorMm", "extraBottlesOot",
                "shovelOot", "shovelMm", "sharedShovel", "platinumTokenOot", "platinumTokenMm",
-               "sharedPlatinumToken", "zoraKing", "itemPool"]
+               "sharedPlatinumToken", "zoraKing", "itemPool", "transcendentFairy", "adultMaskMm", "progressiveGFS"]
 
-Ported = PortedPool + PortedMaps + PortedChecks + PortedGoal + PortedDungeon + PortedFairies + PortedSongs + PortedRewards + PortedFixed + PortedTraversal + PortedShops
+# strayFairyRewardCount sets the Great Fairy reward count (var STRAY_FAIRY_COUNT in the logic, specialized in logic.py).
+# timeTravelSword only matters to OoTMM's logic with an adult OoT start, which is not offered; the ROM reads it.
+PortedMisc = ["strayFairyRewardCount", "timeTravelSword"]
+
+Ported = PortedPool + PortedMaps + PortedChecks + PortedGoal + PortedDungeon + PortedFairies + PortedSongs + PortedRewards + PortedFixed + PortedTraversal + PortedShops + PortedMisc
 
 # Enum settings offered with only some of their values: the others need what the world doesn't port yet.
 OfferedValues = {
