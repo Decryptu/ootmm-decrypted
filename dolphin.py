@@ -149,6 +149,15 @@ def patch_content1(dol: bytearray) -> None:
     # running on the N64 call stack and the game returned into it (crashes in Deku Palace and elsewhere after long
     # play). Keep the threshold at 300 ticks: the cleanup keeps freeing old functions, of which there are plenty.
     patch_words(dol, 0x8003BB98, [0x3803FFF6], [0x3803FED4])
+    # When N64 code is loaded over the address that splits the function tree (overlays, the pause menu), the
+    # emulator moves each function across it to a new node: code pointer, jumps and callers, but not the heap ID and
+    # block index. The old node is freed without its block (code pointer cleared) and the new one cannot free it
+    # (unknown heap), so code heap blocks leak until every heap is full and the emulator jumps to a null code pointer
+    # (freeze after pausing in the desert). Move the heap ID and block index with the code pointer.
+    patch_words(dol, 0x80005C98, [0] * 15, [
+        0x8061000C, 0x80810008, 0x80030004, 0x2C000000, 0x41820028, 0x90040004, 0x93E30004, 0x80030030,
+        0x90040030, 0x80030034, 0x90040034, 0x3800FFFF, 0x90030030, 0x90030034, 0x4804876C])
+    patch_words(dol, 0x8004E41C, [0x8061000C], [0x4BFB787C])
 
 
 def u8_replace(archive: bytes, name: str, data: bytes) -> bytes:
