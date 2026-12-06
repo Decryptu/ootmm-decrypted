@@ -1,0 +1,11 @@
+diff --git a/packages/generator/src/mm/patches/bombchu_bag.S b/packages/generator/src/mm/patches/bombchu_bag.S
+--- a/packages/generator/src/mm/patches/bombchu_bag.S
++++ b/packages/generator/src/mm/patches/bombchu_bag.S
+@@ -26,6 +26,7 @@ PATCH_END
+ 
+ PATCH_START 0x80863f1c
+   lui t4,%HI(gMaxBombchuMm)
++PATCH_END
+ 
+ PATCH_START 0x80863f28
+   lbu t4,%LO(gMaxBombchuMm)(t4)

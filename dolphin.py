@@ -158,6 +158,15 @@ def patch_content1(dol: bytearray) -> None:
         0x8061000C, 0x80810008, 0x80030004, 0x2C000000, 0x41820028, 0x90040004, 0x93E30004, 0x80030030,
         0x90040030, 0x80030034, 0x90040034, 0x3800FFFF, 0x90030030, 0x90030034, 0x4804876C])
     patch_words(dol, 0x8004E41C, [0x8061000C], [0x4BFB787C])
+    # The emulator ends an N64 function at a jr past every forward branch, and reads a j only as a jump inside the
+    # function. OoTMM hooks replace the closing jr ra of some vanilla functions with a tail jump to the payload (j),
+    # so the function runs on into the next ones (the blacksmith's kick handler into his action functions), and an
+    # entry into the merged block crashes (Mountain Smithy). End the function at a j that leaves it (backward before
+    # its start, or forward beyond the emulator's 4 KiB jump range) under the same conditions as a jr.
+    patch_words(dol, 0x80005CD4, [0] * 10, [
+        0x7C039000, 0x41800014, 0x7C121850, 0x2C001000, 0x41810010, 0x48046E64, 0x7C03A000, 0x40800008,
+        0x48046DD4, 0x4804739C])
+    patch_words(dol, 0x8004CB38, [0x7C039000], [0x4BFB919C])
 
 
 def u8_replace(archive: bytes, name: str, data: bytes) -> bytes:
@@ -187,11 +196,104 @@ def u8_replace(archive: bytes, name: str, data: bytes) -> bytes:
     return bytes(head + out)
 
 
+def yaz0_decode(data: bytes) -> bytes:
+    size = struct.unpack_from(">I", data, 4)[0]
+    out = bytearray()
+    i = 16
+    while len(out) < size:
+        flags = data[i]
+        i += 1
+        for bit in range(8):
+            if len(out) >= size:
+                break
+            if flags & (0x80 >> bit):
+                out.append(data[i])
+                i += 1
+            else:
+                x = data[i] << 8 | data[i + 1]
+                i += 2
+                n = x >> 12
+                if n == 0:
+                    n = data[i] + 0x12
+                    i += 1
+                else:
+                    n += 2
+                for _ in range(n):
+                    out.append(out[-(x & 0xFFF) - 1])
+    return bytes(out)
+
+
+# OoTMM writes some code patches over words that keep their entry in the overlay's relocation table, or (a
+# patch missing its end marker) writes the next patch's header into the code. The relocated word then depends
+# on where the overlay loads, and can become an opcode the Virtual Console refuses to translate: the emulator
+# then jumps to address 0 and the game freezes. Each fix: (dmadata, vrom start, {offset: (found, fixed)}).
+ROM_FIXES = (
+    # Ruto (OoT En_Ru2): li v0,1 over a jal whose relocation stays.
+    (0x7430, 0xD57A50, {0x2C60: (0x4400114C, 0x0000114C)}),
+    # Kafei (MM En_Test3): li v0,1 over a jal whose relocation stays.
+    (0x4F4440, 0xEA8330, {0x32F4: (0x44001854, 0x00001854)}),
+    # Gabora at the Mountain Smithy (MM En_Kgy): nop over a jal whose relocation stays.
+    (0x4F4440, 0xFA5B00, {0x2E74: (0x44001A0C, 0x00001A0C)}),
+    # Shop items (MM En_GirlA): the Bombchu bag patch lost its end marker.
+    (0x4F4440, 0xCDDC60, {0x6B0: (0x00000001, 0x00F8C821), 0x6B4: (0x80863F28, 0x832800A0),
+                          0x6B8: (0x00000004, 0x918C13E3), 0x6BC: (0x918C13E3, 0x3C0E0001)}),
+)
+
+
+def n64_checksum(rom: bytes) -> tuple[int, int]:
+    """The CIC-NUS-6105 checksum of the boot code over 0x1000-0x101000."""
+    t1 = t2 = t3 = t4 = t5 = t6 = 0xDF26F436
+    m = 0xFFFFFFFF
+    for i in range(0x1000, 0x101000, 4):
+        d = struct.unpack_from(">I", rom, i)[0]
+        if (t6 + d) & m < t6:
+            t4 = (t4 + 1) & m
+        t6 = (t6 + d) & m
+        t3 ^= d
+        r = ((d << (d & 0x1F)) | (d >> (32 - (d & 0x1F)))) & m if d & 0x1F else d
+        t5 = (t5 + r) & m
+        t2 = t2 ^ r if t2 > d else t2 ^ t6 ^ d
+        t1 = (t1 + (struct.unpack_from(">I", rom, 0x750 + (i & 0xFF))[0] ^ d)) & m
+    return (t6 ^ t4 ^ t3) & m, (t5 ^ t2 ^ t1) & m
+
+
+def fix_rom(rom: bytearray) -> None:
+    files = []
+    for dmadata, vrom, words in ROM_FIXES:
+        entry = dmadata
+        while struct.unpack_from(">I", rom, entry)[0] != vrom:
+            entry += 16
+            if entry > dmadata + 0x10000:
+                break
+        else:
+            vs, ve, ps, pe = struct.unpack_from(">4I", rom, entry)
+            data = bytearray(yaz0_decode(rom[ps:pe]) if pe else rom[ps:ps + ve - vs])
+            if all(struct.unpack_from(">I", data, o)[0] == found for o, (found, _) in words.items()):
+                for o, (_, fixed) in words.items():
+                    struct.pack_into(">I", data, o, fixed)
+                files.append((entry, data))
+    if not files:
+        return
+    # Store the fixed files uncompressed in the empty space before the end of the ROM.
+    size = sum((len(d) + 15) & ~15 for _, d in files)
+    tail = len(rom) - 0x1000
+    start = (tail - size) & ~0xFFF
+    if any(rom[start:tail]):
+        raise ValueError("This ROM has no free space for the Virtual Console fixes.")
+    for entry, data in files:
+        rom[start:start + len(data)] = data
+        vs = struct.unpack_from(">I", rom, entry)[0]
+        struct.pack_into(">4I", rom, entry, vs, vs + len(data), start, 0)
+        start += (len(data) + 15) & ~15
+    struct.pack_into(">II", rom, 0x10, *n64_checksum(rom))
+
+
 def read_rom(rom_path: Path) -> bytes:
     rom = bytearray(rom_path.read_bytes())
     if rom[:4] != b"\x80\x37\x12\x40" or not rom[0x20:0x34].startswith(b"OOT+MM COMBO"):
         raise ValueError("Choose the patched OoTMM .z64 ROM built from your Dolphin patch.")
     rom[0x3B:0x3F] = b"NZSE"  # the Virtual Console only runs this ROM with Majora's Mask's cartridge ID
+    fix_rom(rom)
     return bytes(rom)
 
 
