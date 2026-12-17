@@ -13,7 +13,7 @@ Each step depends on the one before it. Doing them out of order is the most comm
 3. The host builds one `.ootmm` patch per player from that seed ([Host preparation](#host-preparation)).
 4. Each player applies their patch on the OoTMM website in **Patch** mode and gets a `.z64` ROM. The host can skip this for their own slot: the host build already made their `.z64`. ROMs are not shared, so other players get only their `.ootmm`.
 5. The host starts the server with the same seed.
-6. Each player opens their ROM in BizHawk (or Dolphin), starts the client, then connects.
+6. Each player opens their ROM in BizHawk, Luna's Project64 (Windows), or Dolphin, starts the client, then connects.
 
 > **Do not generate a seed on ootmm.com.** A ROM from the website's normal generator is an ordinary OoTMM randomizer. It cannot talk to Archipelago and has a different item layout. The BizHawk Client still says it is running the OOTxMM handler for such a ROM, but no item is ever sent or received. Only use the website's **Patch** mode with a `.ootmm` file built from your Archipelago seed.
 
@@ -23,7 +23,7 @@ Each step depends on the one before it. Doing them out of order is the most comm
 
 - Archipelago 0.6.8, the version this world is tested against.
 - The group's matching `ootxmm.apworld`, installed in Archipelago's `custom_worlds` folder. Restart the launcher afterward.
-- BizHawk 2.11.1, or Dolphin with your own Majora's Mask NTSC-U Wii Virtual Console WAD ([Play on Dolphin](#play-on-dolphin)).
+- BizHawk 2.11.1, Luna's Project64 (Windows, [Play on Project64](#play-on-project64)), or Dolphin with your own Majora's Mask NTSC-U Wii Virtual Console WAD ([Play on Dolphin](#play-on-dolphin)).
 - Your own Ocarina of Time 1.0 NTSC-U and Majora's Mask NTSC-U ROMs.
 - Your slot's `.ootmm` patch from the host, plus the server address, port, slot name and password if set.
 
@@ -67,6 +67,16 @@ Keep the client connected during play. Starting items and every item from the mu
 
 To resume later, start in the same order: the server with the same seed (it keeps its save), BizHawk with the same ROM and the Lua script, then the client.
 
+## Play on Project64
+
+Luna's Project64 (Windows) runs the same patched `.z64` ROM as BizHawk. No special host patch, Lua script, or Project64 debugger setup is needed.
+
+1. Make your `.z64` as in [Build your ROM](#build-your-rom) using your standard `.ootmm` patch (not the `Dolphin` folder).
+2. Open your `.z64` in [Luna's Project64](https://github.com/Luna-Project64/Luna-Project64/releases).
+3. In the Archipelago launcher, open **OOTxMM Project64 Client** (its log file is still named `BizHawkClient_….txt`) and connect as in [Connect and play](#connect-and-play), steps 4 to 6.
+
+Use native in-game saves when resuming; loading an older savestate can rewind received-item progress. **OOTxMM Project64 Client** is Windows-only.
+
 ## Play on Dolphin
 
 **Experimental:** Dolphin is less tested than BizHawk. Use BizHawk for a run you want to finish.
@@ -103,7 +113,7 @@ The default N64 settings can add input lag and audio delay. In BizHawk:
 | Starting items or found items are missing | The client was not connected to the server. Connect it: the items arrive within a few seconds. |
 | The game freezes after an item (patches from v0.0.3 or older) | The game waited for the client. Connect the client, or update the host tools and rebuild the patches. |
 | The client waits for the mailbox | Enter gameplay: the mailbox is inactive on the title screen and file select. |
-| `Waiting to connect to BizHawk` | Load the Lua script again in BizHawk's Lua Console. On Dolphin, start the game in Dolphin; the Dolphin Client connects once it runs. |
+| `Waiting to connect to BizHawk` | Load the Lua script again in BizHawk's Lua Console. On Project64, open your `.z64` in Luna's Project64; the Project64 Client connects once the game is running. On Dolphin, start the game in Dolphin; the Dolphin Client connects once it runs. |
 | Dolphin shows a black screen | The ROM was built from a BizHawk patch. Use the patch from the host's `Dolphin` folder. |
 | A room on archipelago.gg stops answering | Rooms sleep when idle and may get a new port when they wake. Open the room's page to wake it, then use the port it shows. |
 

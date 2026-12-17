@@ -28,6 +28,7 @@ WORLD_FILES = [
     "time_logic.py",
     "ootxmm_staticdata.py",
     "options.py",
+    "pj64.py",
     "prefill.py",
     "prices.py",
     "regions.py",

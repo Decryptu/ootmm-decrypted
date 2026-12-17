@@ -51,7 +51,7 @@ jobs:
         working-directory: archipelago
         env:
           SKIP_REQUIREMENTS_UPDATE: "1"
-        run: python -m pytest worlds/ootxmm/test/test_options.py::TestDefaults worlds/ootxmm/test/test_client.py -q
+        run: python -m pytest worlds/ootxmm/test/test_options.py::TestDefaults worlds/ootxmm/test/test_client.py worlds/ootxmm/test/test_pj64.py -q
       - uses: actions/upload-artifact@v4
         with:
           name: ootxmm.apworld

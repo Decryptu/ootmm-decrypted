@@ -4,7 +4,7 @@
   if (!root) return;
   const key = 'ootxmm-setup-v1';
   const state = {role: 'join', emulator: 'bizhawk', hosting: 'web', wiikey: 'key', checked: {}};
-  const choices = {role: ['join', 'host', 'solo'], emulator: ['bizhawk', 'dolphin'], hosting: ['web', 'local'], wiikey: ['key', 'nokey']};
+  const choices = {role: ['join', 'host', 'solo'], emulator: ['bizhawk', 'pj64', 'dolphin'], hosting: ['web', 'local'], wiikey: ['key', 'nokey']};
   let storage = true;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -27,6 +27,7 @@
   const steps = {
     install: ['Install Archipelago', 'Install <a href="https://github.com/ArchipelagoMW/Archipelago/releases/tag/0.6.8">Archipelago 0.6.8</a>. Have your own Ocarina of Time 1.0 NTSC-U and Majora’s Mask NTSC-U ROMs.'],
     bizhawk: ['Install BizHawk', 'Install <a href="https://github.com/TASEmulators/BizHawk/releases/tag/2.11.1">BizHawk 2.11.1</a>.'],
+    pj64: ['Install Luna’s Project64', 'Install <a href="https://github.com/Luna-Project64/Luna-Project64/releases">Luna’s Project64</a> (Windows). It uses the same <code>.z64</code> ROM as BizHawk.'],
     dolphin: ['Install Dolphin', '<strong>Experimental:</strong> Dolphin is less tested than BizHawk. Use BizHawk for a run you want to finish. Install <a href="https://dolphin-emu.org/download/">Dolphin</a>. Keep your own Majora’s Mask NTSC-U Virtual Console WAD at hand.'],
     world: ['Install the world', 'Download <a href="./#world-package">ootxmm.apworld</a> into Archipelago’s <code>custom_worlds</code> folder, then restart the launcher.'],
     yaml: ['Make your player file', 'Make a <a href="./#settings">YAML on the hub</a> and send it to your organizer. You connect with the name you choose.'],
@@ -43,15 +44,22 @@
     wad: ['Patch the installed game', 'In the Archipelago launcher, type <strong>Dolphin</strong> in the search box and open <strong>OOTxMM Dolphin Setup</strong>. Choose your <code>.z64</code> from the host’s <code>Dolphin</code> folder (not the BizHawk one). When it asks for the key, select <strong>Cancel</strong>.'],
     menuplay: ['Start the game', 'Once only: <strong>Tools → Perform Online System Update → United States</strong>. Then <strong>Tools → Load Wii System Menu</strong> and open the Majora’s Mask channel. Never open your original <code>.wad</code> afterwards: that reinstalls the unpatched game. Load a save file.'],
     lua: ['Start BizHawk', 'Open your <code>.z64</code> in BizHawk. In <strong>Tools → Lua Console</strong>, open <code>data/lua/connector_bizhawk_generic.lua</code> from your Archipelago folder.'],
+    pj64play: ['Start Project64', 'Open your <code>.z64</code> in Luna’s Project64. No Lua script or debugger setup is needed.'],
     client: ['Connect', 'In the Archipelago launcher, open <strong>BizHawk Client</strong>. Enter the server address and port, select <strong>Connect</strong>, then enter your name.'],
+    pj64client: ['Connect', 'In the Archipelago launcher, open <strong>OOTxMM Project64 Client</strong>. Enter the server address and port, select <strong>Connect</strong>, then enter your name. Its log should show <code>Connected to Project64</code>.'],
     dclient: ['Connect', 'In the Archipelago launcher, open <strong>OOTxMM Dolphin Client</strong>. Enter the server address and port, select <strong>Connect</strong>, then enter your name. Its log should show <code>Connected to the game</code>.'],
     play: ['Play', 'Load a save file. Items arrive once you are in game. Save in game to keep your progress. '+detail('troubleshooting', 'Problems?')]
   };
   function ids() {
     const dolphin = state.emulator === 'dolphin';
-    return ['install', dolphin ? 'dolphin' : 'bizhawk', 'world', ...(state.role === 'join'
+    const pj64 = state.emulator === 'pj64';
+    const emuStep = dolphin ? 'dolphin' : (pj64 ? 'pj64' : 'bizhawk');
+    const playSteps = dolphin
+      ? (state.wiikey === 'key' ? ['keywad', 'keyplay', 'dclient'] : ['menuwad', 'wad', 'menuplay', 'dclient'])
+      : (pj64 ? ['pj64play', 'pj64client'] : ['lua', 'client']);
+    return ['install', emuStep, 'world', ...(state.role === 'join'
       ? ['yaml', 'patch']
-      : ['ownyaml', 'generate', 'build', state.hosting]), ...(state.role === 'join' ? ['rom'] : []), ...(dolphin ? (state.wiikey === 'key' ? ['keywad', 'keyplay', 'dclient'] : ['menuwad', 'wad', 'menuplay', 'dclient']) : ['lua', 'client']), 'play'];
+      : ['ownyaml', 'generate', 'build', state.hosting]), ...(state.role === 'join' ? ['rom'] : []), ...playSteps, 'play'];
   }
   function progress() {
     const active = ids();
