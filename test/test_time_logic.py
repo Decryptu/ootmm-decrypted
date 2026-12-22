@@ -94,14 +94,17 @@ class TestTimeConditions(TestCase):
         name = ITEM_BY_SYMBOLIC_ID["MM_STRAY_FAIRY_WF"].display_name
         engine = TimeLogic(base.graph, 1, {name: 3})
         class State:
-            prog_items = {1: Counter()}
+            def __init__(self):
+                self.prog_items = {1: Counter()}
         state = State()
         enough = engine.rule(logic.ORIGIN, "child", ("item", "MM_STRAY_FAIRY_WF", 4))
         self.assertFalse(enough(state))
         state.prog_items[1][name] += 1
+        engine.invalidate(state, name)
         self.assertTrue(enough(state))
         self.assertTrue(enough(state))
         state.prog_items[1][name] -= 1
+        engine.invalidate(state, name)
         self.assertFalse(enough(state))
         self.assertEqual(engine.starting[name], 3)
         self.assertFalse(base.rule(logic.ORIGIN, "child", ("item", "MM_STRAY_FAIRY_WF", 1))(state))
@@ -136,6 +139,11 @@ class TestTimeState(OOTxMMTestBase):
         state.remove(item)
         self.assertFalse(rule(state))
         self.assertTrue(rule(copy))
+
+
+    def test_only_goal_events_are_items(self):
+        events = {location.name for location in self.multiworld.get_locations(self.player) if location.address is None}
+        self.assertEqual(events, {"OOT_GANON", "MM_MAJORA"})
 
 
 class TestOoTMMClocks(TestCase):

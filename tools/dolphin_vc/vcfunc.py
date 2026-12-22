@@ -46,6 +46,8 @@ def vc_end(code, base, start):
         elif o == 2:
             t = ((w & 0x3ffffff) << 2) | (cur & 0xf0000000)
             if t >= cur and t - cur <= 0x1000: a2 = t if a2 == 0 or t > a2 else a2
+            # dolphin.py patches the emulator to end a function at a j that leaves it, as at a jr
+            elif (t < start or t > cur) and not save and (a1 == 0 or cur > a1) and (a2 == 0 or cur >= a2): end = True
         elif o in (1, 5, 6, 7, 0x15, 0x16, 0x17) or (o == 0x11 and (w >> 21) & 0x1f == 8):
             if o == 1 and (w >> 16) & 0x1f not in (0, 1, 2, 3, 0x10, 0x11, 0x12, 0x13): pass
             else:

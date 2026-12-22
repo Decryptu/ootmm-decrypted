@@ -81,6 +81,21 @@ class TestClientProtocol(unittest.TestCase):
             asyncio.run(self.client.exchange(self.ctx))
         return self.game.receive()
 
+    def test_statistics_survive_a_reconnect(self) -> None:
+        saved = {"active_seconds": 5000.0, "game_switches": 7}
+        with mock.patch.object(client, "time", SimpleNamespace(monotonic=mock.Mock(return_value=1000.0))):
+            self.exchange()
+            self.assertEqual(self.sent, [], "saving before the stored statistics arrive would overwrite them")
+            self.client.on_package(self.ctx, "Retrieved", {"keys": {self.client.goal_key: None,
+                                                                    self.client.stats_key: saved}})
+            self.exchange()
+            self.exchange()
+        (message,) = self.sent
+        self.assertEqual(message["key"], self.client.stats_key)
+        self.assertEqual(message["operations"][0]["value"] | saved, message["operations"][0]["value"])
+        self.client.on_package(self.ctx, "Connected", {})
+        self.assertFalse(self.client.stats_loaded)
+
     def test_hello(self) -> None:
         self.game.send(struct.pack(">IB", 0, client.OP_HELLO) + client.HELLO_MAGIC + bytes(49))
         (reply,) = self.exchange()

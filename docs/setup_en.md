@@ -90,7 +90,7 @@ Dolphin runs the game through Majora's Mask on the Wii Virtual Console. You need
 5. **Without the key:** select **Cancel** when Setup asks for it. First install your Majora's Mask WAD with **Tools → Install WAD to Wii Menu**; Setup then patches the installed game. Once only, select **Tools → Perform Online System Update → United States**. Start the game with **Tools → Load Wii System Menu** and the Majora's Mask channel. Never open the original `.wad` afterwards: it reinstalls the unpatched game.
 6. In the Archipelago launcher, open **OOTxMM Dolphin Client** (its log file is still named `BizHawkClient_….txt`) and connect as in [Connect and play](#connect-and-play), steps 4 to 6. No Lua script is needed.
 
-Setup also sets Dolphin's memory to 128 MiB in its global settings, which the patched game needs.
+Close Dolphin before running Setup. Setup also gives the game the 128 MiB of MEM2 it needs, in the game's own settings and in Dolphin's global ones. A portable Dolphin keeps its settings elsewhere: with the key, set **Config → Advanced → Memory Override** to 128 MB of MEM2 in it yourself.
 
 Save in game as usual: saves reach Dolphin's NAND within seconds. To return to normal Majora's Mask, install the WAD again.
 
@@ -115,6 +115,8 @@ The default N64 settings can add input lag and audio delay. In BizHawk:
 | The client waits for the mailbox | Enter gameplay: the mailbox is inactive on the title screen and file select. |
 | `Waiting to connect to BizHawk` | Load the Lua script again in BizHawk's Lua Console. On Project64, open your `.z64` in Luna's Project64; the Project64 Client connects once the game is running. On Dolphin, start the game in Dolphin; the Dolphin Client connects once it runs. |
 | Dolphin shows a black screen | The ROM was built from a BizHawk patch. Use the patch from the host's `Dolphin` folder. |
+| Dolphin never gets past starting the patched `.wad` | Its MEM2 is still 64 MiB. Close Dolphin and run **OOTxMM Dolphin Setup** again, or set the memory override yourself as in [Play on Dolphin](#play-on-dolphin). |
+| Dolphin freezes or crashes during play | Update `ootxmm.apworld` and run **OOTxMM Dolphin Setup** again on the same `.z64`. The save is kept. |
 | A room on archipelago.gg stops answering | Rooms sleep when idle and may get a new port when they wake. Open the room's page to wake it, then use the port it shows. |
 
 ## Host preparation

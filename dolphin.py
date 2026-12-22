@@ -24,7 +24,10 @@ logger = logging.getLogger("Client")
 TITLE_PATH = ("Wii", "title", "00010001", "4e415245", "content")  # Majora's Mask NTSC-U Virtual Console
 GAME_SETTINGS = "NAR.ini"
 # The patches below give the N64 ROM 64 MiB in MEM2, so Dolphin must emulate 128 MiB of MEM2.
-GAME_SETTINGS_TEXT = "[Core]\nRAMOverrideEnable = True\nMEM1Size = 25165824\nMEM2Size = 134217728\n"
+CORE_OPTIONS = {"RAMOverrideEnable": "True", "MEM1Size": "25165824", "MEM2Size": "134217728"}
+# Dolphin pauses the game with a popup on every access outside Wii memory. The N64 ignores those accesses,
+# so let the game carry on as it would on the console the ROM was made for.
+INTERFACE_OPTIONS = {"UsePanicHandlers": "False"}
 RDRAM_BASE = 0x8081D0C0  # the emulated N64 RAM inside Wii MEM1
 RDRAM_SIZE = 8 << 20
 MEM1 = (0x80000000, 24 << 20)
@@ -144,11 +147,33 @@ def patch_content1(dol: bytearray) -> None:
                                        (0x8003BEB4, 0x39612050, 0x39614050), (0x8003BEBC, 0x80012054, 0x80014054),
                                        (0x8003BEC4, 0x38212050, 0x38214050)):
         patch_words(dol, address, [original], [patched])
-    # When a take fails, the cache cleanup frees one function older than a threshold and the take is retried. Each
-    # retry raised the threshold by 95 ticks (about frames) up to "older than 10", so a few retries freed code still
-    # running on the N64 call stack and the game returned into it (crashes in Deku Palace and elsewhere after long
-    # play). Keep the threshold at 300 ticks: the cleanup keeps freeing old functions, of which there are plenty.
-    patch_words(dol, 0x8003BB98, [0x3803FFF6], [0x3803FED4])
+    # When a take fails, the cache cleanup frees one function older than a threshold and the take is retried. The
+    # threshold starts at 300 ticks (newly linked calls). The original rose by 95 per retry, up to "older than 10",
+    # and could free code the game was about to return into; a fixed 300 retried forever when nothing was that old
+    # (freeze). Raise it by one per retry instead: the oldest function always goes first and the retries always end.
+    patch_words(dol, 0x8003BB94, [0x3B7B005F], [0x3B7B0001])
+    patch_words(dol, 0x8003BB98, [0x3803FED4], [0x3803FFF6])  # undo the fixed 300 of releases up to 0.0.20
+    # The periodic cleanup stays armed for as long as the translated code is over its limit (about 4 MiB), and then
+    # walks the whole function tree at every update. When all of that code is in use the walks free nothing and leave
+    # no time for the game's own threads (freeze). Start at 300 ticks and disarm after one complete pass; the check
+    # that runs every 400 linked calls arms it again.
+    patch_words(dol, 0x8003C95C, [0x3805FF38], [0x3805FED4])
+    patch_words(dol, 0x8004EEB4, [0x3C7D0001], [0x48000080])
+    # That check counts bytes only, but there are 4000 function slots, and an emulator with none left jumps to a null
+    # code pointer. Arm the cleanup above 3000 functions too.
+    patch_words(dol, 0x80005D90, [0] * 6, [0xA0030000, 0x80830004, 0x28000BB8, 0x40810008, 0x3C800100, 0x48036BA8])
+    patch_words(dol, 0x8003C940, [0x80830004], [0x4BFC9450])
+    # Linking a call records the call site in the called function, writes the return address, then runs the update,
+    # which can free that function: the site is reset and the game later returns to an N64 address as if it were
+    # translated code (crash). Run the update first, then find the function, and only then record the call site.
+    patch_words(dol, 0x80005D00, [0] * 36, [
+        0x80010008, 0x90010010, 0x801B0050, 0x90010014, 0x7F63DB78, 0x38810010, 0x7FA5EB78, 0x7F86E378,
+        0x48036B2D, 0x2C030000, 0x40820008, 0x48042E00, 0x801B004C, 0x90010018, 0x38000000, 0x9001000C,
+        0x7F63DB78, 0x80810014, 0x3884FFF8, 0x38A1000C, 0x48046BE1, 0x80010018, 0x901B004C, 0x2C030000,
+        0x41820024, 0x8061000C, 0x80830004, 0x80A3002C, 0x80010008, 0x7C840050, 0x7C042840, 0x40800008,
+        0x48042C94, 0x80010010, 0x90010008, 0x48042E08])
+    patch_words(dol, 0x80048A10, [0x48003F21], [0x4BFBD2F0])
+    patch_words(dol, 0x80048B10, [0x7F63DB78, 0x7F86E378, 0x7FA5EB78], [0x80010010, 0x90010008, 0x4800001C])
     # When N64 code is loaded over the address that splits the function tree (overlays, the pause menu), the
     # emulator moves each function across it to a new node: code pointer, jumps and callers, but not the heap ID and
     # block index. The old node is freed without its block (code pointer cleared) and the new one cannot free it
@@ -313,7 +338,7 @@ def install(rom_path: Path, user_dir: Path) -> None:
 
     def update(index: int, data: bytes) -> None:
         record, path = records[index]
-        path.write_bytes(data)
+        write_file(path, data)
         struct.pack_into(">Q20s", tmd, record + 8, len(data), hashlib.sha1(data).digest())
 
     c7 = bytearray(records[7][1].read_bytes())
@@ -324,22 +349,30 @@ def install(rom_path: Path, user_dir: Path) -> None:
     update(7, c7)
     update(1, lz10_encode(c1))
     update(5, c5)
-    tmd_path.write_bytes(tmd)
+    write_file(tmd_path, tmd)
+    configure(user_dir)
 
-    settings = user_dir / "GameSettings"
-    settings.mkdir(exist_ok=True)
-    (settings / GAME_SETTINGS).write_text(GAME_SETTINGS_TEXT, encoding="utf-8")
-    # Dolphin sizes memory once, for the title it boots. Players start the game from the Wii Menu, so the
-    # game's own settings above come too late: without the global override MEM2 stays at 64 MiB and the end
-    # of the ROM (Majora's Mask's data) reads as invalid memory.
+
+def write_file(path: Path, data: bytes) -> None:
+    """Replace a file in one step, so an interrupted setup cannot leave a truncated one."""
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.write_bytes(data)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def configure(user_dir: Path) -> None:
+    """Give the game the memory it needs, in its own settings and in Dolphin's global ones.
+
+    Dolphin sizes memory once, for the title it boots. A WAD opened directly gets the game's own settings. From the
+    Wii Menu those come too late: without the global override MEM2 stays at 64 MiB and the end of the ROM (Majora's
+    Mask's data) reads as invalid memory.
+    """
+    set_core_options(user_dir / "GameSettings" / GAME_SETTINGS, CORE_OPTIONS)
     set_core_options(user_dir / "Config" / "Dolphin.ini", CORE_OPTIONS)
     set_core_options(user_dir / "Config" / "Dolphin.ini", INTERFACE_OPTIONS, "Interface")
-
-
-CORE_OPTIONS = {"RAMOverrideEnable": "True", "MEM1Size": "25165824", "MEM2Size": "134217728"}
-# Dolphin pauses the game with a popup on every access outside Wii memory. The N64 ignores those accesses,
-# so let the game carry on as it would on the console the ROM was made for.
-INTERFACE_OPTIONS = {"UsePanicHandlers": "False"}
 
 
 def set_core_options(path: Path, options: dict[str, str], name: str = "Core") -> None:
@@ -367,8 +400,7 @@ def set_core_options(path: Path, options: dict[str, str], name: str = "Core") ->
     else:
         lines[core_end:core_end] = added
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
+    write_file(path, ("\n".join(lines) + "\n").encode("utf-8"))
 
 
 # --- Patched WAD, for players who have the Wii common key -----------------------------------------------------
@@ -471,7 +503,9 @@ def build_wad(rom_path: Path, wad_path: Path, key_path: Path, out_path: Path) ->
     out += bytes(-len(out) % 0x40) + body
     out_path.write_bytes(out)
 
+
 def dolphin_user_dirs() -> list[Path]:
+    """Dolphin's user folders on this computer. A portable Dolphin keeps its own, which cannot be found."""
     candidates = []
     if os.name == "nt":
         try:
@@ -486,11 +520,16 @@ def dolphin_user_dirs() -> list[Path]:
     else:
         candidates += [Path.home() / ".local/share/dolphin-emu", Path.home() / ".dolphin-emu",
                        Path.home() / "Library/Application Support/Dolphin"]
-    return [path for path in candidates if path.joinpath(*TITLE_PATH, "title.tmd").is_file()]
+    return [path for path in dict.fromkeys(candidates) if path.is_dir()]
+
+
+def has_title(user_dir: Path) -> bool:
+    return user_dir.joinpath(*TITLE_PATH, "title.tmd").is_file()
 
 
 def run_setup(*args: str) -> None:
     import Utils
+    folder_prompt = "Choose Dolphin's user folder (File > Open User Folder in Dolphin)"
     try:
         rom = args[0] if args else Utils.open_filename("Choose your patched OoTMM ROM (Dolphin patch)",
                                                          [("N64 ROM", [".z64"])])
@@ -506,20 +545,30 @@ def run_setup(*args: str) -> None:
                 return
             out = Path(rom).with_suffix(".wad")
             build_wad(Path(rom), Path(wad), Path(key), out)
-            for user_dir in dolphin_user_dirs():
-                set_core_options(user_dir / "Config" / "Dolphin.ini", CORE_OPTIONS)
-                set_core_options(user_dir / "Config" / "Dolphin.ini", INTERFACE_OPTIONS, "Interface")
+            user_dirs = [Path(args[1])] if len(args) > 1 and args[1] else dolphin_user_dirs()
+            if not user_dirs:
+                chosen = Utils.open_directory(folder_prompt)
+                user_dirs = [Path(chosen)] if chosen else []
+            for user_dir in user_dirs:
+                configure(user_dir)
+            if not user_dirs:
+                Utils.messagebox("OOTxMM Dolphin Setup", f"{out}\nis ready, but Dolphin was not set up: no user "
+                                 "folder was chosen. The game does not start without 128 MiB of MEM2. Start Dolphin "
+                                 "once, then run this setup again.", error=True)
+                return
             Utils.messagebox("OOTxMM Dolphin Setup", f"Done. In Dolphin, select File > Open and open\n{out}\n"
-                             "to play (not the Wii Menu), then open OOTxMM Dolphin Client.")
+                             "to play (not the Wii Menu), then open OOTxMM Dolphin Client.\n\n"
+                             "If you use a portable Dolphin, set MEM2 to 128 MB in it yourself: Config > Advanced > "
+                             "Memory Override.")
             return
-        found = dolphin_user_dirs()
-        user_dir = args[1] if len(args) > 1 else (found[0] if found else Utils.open_directory(
-            "Choose Dolphin's user folder (File > Open User Folder in Dolphin)"))
+        found = [path for path in dolphin_user_dirs() if has_title(path)]
+        user_dir = args[1] if len(args) > 1 else (found[0] if found else Utils.open_directory(folder_prompt))
         if not user_dir:
             return
         install(Path(rom), Path(user_dir))
         Utils.messagebox("OOTxMM Dolphin Setup", "Done. Start \"The Legend of Zelda: Majora's Mask\" in Dolphin, "
-                         "then open OOTxMM Dolphin Client.")
+                         "then open OOTxMM Dolphin Client.\n\nIf Dolphin was open during this setup, close it and run "
+                         "the setup again: Dolphin overwrites its settings when it closes.")
     except Exception as exc:
         Utils.messagebox("OOTxMM Dolphin Setup", str(exc), error=True)
         raise
@@ -587,11 +636,12 @@ class Bridge:
         # The Virtual Console keeps copies of the ROM header in MEM1; the ROM itself is in MEM2, out of reach.
         base, size = MEM1
         for offset in range(0, size, 1 << 20):
-            chunk = self.dolphin.read_bytes(base + offset, 1 << 20)
+            # Overlap the chunks by one header, so a header across a boundary is found too.
+            chunk = self.dolphin.read_bytes(base + offset, min((1 << 20) + 0x40, size - offset))
             index = chunk.find(b"OOT+MM COMBO")
             while index != -1:
                 start = index - 0x20
-                if start >= 0 and chunk[start:start + 4] == b"\x80\x37\x12\x40":
+                if start >= 0 and start + 0x40 <= len(chunk) and chunk[start:start + 4] == b"\x80\x37\x12\x40":
                     return bytes(chunk[start:start + 0x40])
                 index = chunk.find(b"OOT+MM COMBO", index + 1)
         return None

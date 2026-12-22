@@ -75,6 +75,18 @@ class OOTxMM(World):
         # Restricted items kept out of the main pool until coordinated pre-fill places them.
         return getattr(self, "pre_fill_pending", [])
 
+    def collect(self, state, item) -> bool:
+        changed = super().collect(state, item)
+        if changed and hasattr(self, "time_logic"):  # an item link group's world has none
+            self.time_logic.invalidate(state, item.name)
+        return changed
+
+    def remove(self, state, item) -> bool:
+        changed = super().remove(state, item)
+        if changed and hasattr(self, "time_logic"):
+            self.time_logic.invalidate(state, item.name)
+        return changed
+
     def create_item(self, name: str) -> items.OOTxMMItem:
         return items.create_item_with_correct_classification(self, name)
 
@@ -164,9 +176,13 @@ def assign_gossip_hints(multiworld, worlds) -> None:
                     if len(paths) == 4:
                         break
 
+        # A region whose own event opens something elsewhere is worth a visit whatever its checks hold.
+        event_regions = {logic.region_name(area, age) for parents in world.logic.events.values() if len(parents) == 1
+                         for area, age, _ in parents}
         foolish = [
             region.name for region, checks in checks_by_region.items()
-            if region.player == player and region not in progression_regions and len(checks) >= 2
+            if region.player == player and region not in progression_regions
+            and region.name not in event_regions and len(checks) >= 2
         ]
         world.random.shuffle(foolish)
         item_hints = []

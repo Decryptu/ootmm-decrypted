@@ -11,6 +11,7 @@ def set_all_rules(world: OOTxMM) -> None:
 
 # Settings set_completion_condition ports (raw/Meta_Options.py).
 GOAL_SETTINGS = ["goal", "triforceGoal", "triforcePieces"]
+GOAL_EVENTS = ("OOT_GANON", "MM_MAJORA")  # OoTMM's events for beating Ganon and Majora
 TRIFORCE_PIECE = "SHARED_TRIFORCE"
 TRIFORCE_ASPECTS = ("SHARED_TRIFORCE_POWER", "SHARED_TRIFORCE_COURAGE", "SHARED_TRIFORCE_WISDOM")
 
@@ -23,12 +24,11 @@ def triforce_items(settings) -> dict[str, int]:
     return {}
 
 def set_completion_condition(world: OOTxMM) -> None:
-    # OoTMM's goal check (isGoalReached in packages/logic/src/pathfind/pathfind.ts): OOT_GANON and MM_MAJORA
-    # are its events for beating Ganon and Majora.
+    # OoTMM's goal check (isGoalReached in packages/logic/src/pathfind/pathfind.ts).
     player = world.player
     goal = world.ootmm_settings["goal"]
     if goal == "any":
-        rule = lambda state: state.has_any(("OOT_GANON", "MM_MAJORA"), player)
+        rule = lambda state: state.has_any(GOAL_EVENTS, player)
     elif goal == "ganon":
         rule = lambda state: state.has("OOT_GANON", player)
     elif goal == "majora":
@@ -42,5 +42,5 @@ def set_completion_condition(world: OOTxMM) -> None:
         names = tuple(ITEM_BY_SYMBOLIC_ID[item].display_name for item in TRIFORCE_ASPECTS)
         rule = lambda state: state.has_all(names, player)
     else:
-        rule = lambda state: state.has_all(("OOT_GANON", "MM_MAJORA"), player)
+        rule = lambda state: state.has_all(GOAL_EVENTS, player)
     world.multiworld.completion_condition[player] = rule

@@ -37,6 +37,8 @@ SCAN_READS_PER_POLL = 4
 # before it scans all of RAM. Each game's mailbox is at the same address every time it loads.
 KNOWN_MAILBOX_WAIT_SECONDS = 20.0
 MAILBOX_STALL_SECONDS = 3.0
+# How often the run statistics are stored on the server, so a reconnect or a client restart keeps them.
+STATS_SAVE_SECONDS = 60.0
 # Full RAM scans without any copy of the magic before the client warns that the ROM has no mailbox. The magic
 # is a string constant in our patch's code, so a patched game has a copy as soon as its code is loaded.
 EMPTY_SCANS_BEFORE_WARNING = 3
@@ -75,6 +77,8 @@ class OOTxMMClient(BizHawkClient):
         self.goal_key: str | None = None
         self.stats_key: str | None = None
         self.run_stats: dict = {}
+        self.stats_loaded = False  # the stored statistics arrived: saving before would overwrite them
+        self.stats_saved_at = 0.0
         self.end_stats_shown = False
         self.end_stats_tab = None
         self.last_end_stats: end_stats.EndStats | None = None
@@ -124,14 +128,16 @@ class OOTxMMClient(BizHawkClient):
             self.goals.clear()
             self.stats_key = None
             self.run_stats = {}
+            self.stats_loaded = False
             self.end_stats_shown = False
         elif self.goal_key is not None:
             value = None
             stats_value = None
             if cmd == "Retrieved":
                 value = args["keys"].get(self.goal_key)
-                if self.stats_key is not None:
-                    stats_value = args["keys"].get(self.stats_key)
+                if self.stats_key in args["keys"]:
+                    stats_value = args["keys"][self.stats_key]
+                    self.stats_loaded = True
             elif cmd == "SetReply":
                 if args["key"] == self.goal_key:
                     value = args["value"]
@@ -150,8 +156,14 @@ class OOTxMMClient(BizHawkClient):
             self.goal_key = key
             self.stats_key = stats_key
             self.run_stats = {}
+            self.stats_loaded = False
             self.end_stats_shown = False
             await ctx.send_msgs([{"cmd": "Get", "keys": [key, stats_key]}])
+
+    async def save_stats(self, ctx: "BizHawkClientContext") -> None:
+        self.stats_saved_at = time.monotonic()
+        await ctx.send_msgs([{"cmd": "Set", "key": self.stats_key, "default": {}, "want_reply": False,
+                              "operations": [{"operation": "update", "value": dict(self.run_stats)}]}])
 
     async def validate_rom(self, ctx: "BizHawkClientContext") -> bool:
         try:
@@ -450,11 +462,13 @@ class OOTxMMClient(BizHawkClient):
             self.run_stats.setdefault("started_at", now_wall)
             self.run_stats.setdefault("finished_at", now_wall)
             if self.stats_key is not None:
-                await ctx.send_msgs([{"cmd": "Set", "key": self.stats_key, "default": {}, "want_reply": False,
-                                      "operations": [{"operation": "update", "value": dict(self.run_stats)}]}])
+                await self.save_stats(ctx)
             await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
             ctx.finished_game = True
             self.show_end_stats(ctx)
+        elif (self.stats_loaded and not ctx.finished_game
+              and time.monotonic() - self.stats_saved_at >= STATS_SAVE_SECONDS):
+            await self.save_stats(ctx)
 
     def show_end_stats(self, ctx: "BizHawkClientContext") -> end_stats.EndStats | None:
         if self.end_stats_shown:

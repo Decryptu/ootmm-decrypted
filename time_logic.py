@@ -1,6 +1,6 @@
 """Per-area clock ranges and constraints, following OoTMM's pathfinder and expression evaluator."""
+import itertools
 from collections import Counter, OrderedDict, deque
-from weakref import WeakKeyDictionary
 
 from . import logic, ootxmm_staticdata
 from .items import ITEM_BY_SYMBOLIC_ID
@@ -12,6 +12,7 @@ MM_ALL = (1 << MM_SLICES) - 1
 INITIAL = (0, 1, 0, 0)
 ANY_TIME = (OOT_ALL, MM_ALL, 0, 0)
 DISPLAY_NAME = {symbolic: item.display_name for symbolic, item in ITEM_BY_SYMBOLIC_ID.items()}
+_solver_ids = itertools.count()
 
 
 def evaluate(cond, data, counts):
@@ -69,7 +70,8 @@ class TimeLogic:
         self.starting = Counter(starting or {})
         self.graph = graph
         self.player = player
-        self.cache = WeakKeyDictionary()
+        # CollectionState.copy leaves this out, so a copy looks its inventory up again.
+        self.attribute = f"_ootxmm_reached_{next(_solver_ids)}"
         self.inventories = OrderedDict()
         self.last_inventory = None
         self.last_result = None
@@ -221,27 +223,31 @@ class TimeLogic:
     def rule(self, area, age, cond):
         key = (area, age)
         def access(state):
-            # Fill calls this hundreds of thousands of times, nearly always on an unchanged state. dict.__eq__
-            # compares in C; Counter's own == is a Python loop over the whole inventory.
-            items = state.prog_items[self.player]
-            cached = self.cache.get(state)
-            if cached is None or not dict.__eq__(cached[0], items):
-                counts = Counter({name: count for name, count in items.items()
-                                  if count and name not in self.events})
-                inventory = frozenset(counts.items())
-                result = self.inventories.get(inventory)
-                if result is None:
-                    previous = None if self.last_inventory is None else (self.last_inventory, self.last_result)
-                    result = self.solve(counts, previous)
-                    self.inventories[inventory] = result
-                    if len(self.inventories) > 16:
-                        self.inventories.popitem(last=False)
-                else:
-                    self.inventories.move_to_end(inventory)
-                self.last_inventory, self.last_result = counts, result
-                reached, derived = result
-                cached = (dict(items), reached, derived)
-                self.cache[state] = cached
-            data = cached[1].get(key)
-            return data is not None and evaluate(cond, data, cached[2]) is not None
+            # Fill calls this millions of times, nearly always on an unchanged inventory.
+            cached = state.__dict__.get(self.attribute) or self.update(state)
+            data = cached[0].get(key)
+            return data is not None and evaluate(cond, data, cached[1]) is not None
         return access
+
+    def update(self, state):
+        """Solve for a state's inventory and keep the result on the state until invalidate drops it."""
+        counts = Counter({name: count for name, count in state.prog_items[self.player].items()
+                          if count and name not in self.events})
+        inventory = frozenset(counts.items())
+        result = self.inventories.get(inventory)
+        if result is None:
+            previous = None if self.last_inventory is None else (self.last_inventory, self.last_result)
+            result = self.solve(counts, previous)
+            self.inventories[inventory] = result
+            if len(self.inventories) > 64:
+                self.inventories.popitem(last=False)
+        else:
+            self.inventories.move_to_end(inventory)
+        self.last_inventory, self.last_result = counts, result
+        setattr(state, self.attribute, result)
+        return result
+
+    def invalidate(self, state, item):
+        """Call when an item enters or leaves a state. The solver derives events itself, so those change nothing."""
+        if item not in self.events:
+            state.__dict__.pop(self.attribute, None)
