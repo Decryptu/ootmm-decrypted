@@ -30,7 +30,8 @@ class PackageTest(unittest.TestCase):
             container.read()
             self.assertEqual(container.game, "OOTxMM")
             self.assertEqual(container.minimum_ap_version, (0, 6, 8))
-            self.assertEqual(container.world_version, (0, 0, 1))
+            manifest = json.loads((package_playtest.ROOT / "archipelago.json").read_text(encoding="utf-8"))
+            self.assertEqual(container.world_version, tuple(map(int, manifest["world_version"].split("."))))
 
     def test_receipt_binding_and_private_files(self):
         scratch = package_playtest.ROOT / "dist"

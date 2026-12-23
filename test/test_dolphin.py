@@ -125,6 +125,39 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(self.run_setup([], None).messagebox.call_args.kwargs["error"])
 
 
+class LocateTest(unittest.TestCase):
+    OOT, MM = 0x44CFA0, 0x771B50
+
+    def locate(self, real_base: int, live: int, size_word: bool) -> dolphin.Bridge:
+        base, size = dolphin.MEM1
+        memory = bytearray(size)
+        mailbox = real_base - base + live
+        memory[mailbox:mailbox + 16] = b"OoTMM-IPC-RAM-1\0"
+        if size_word:
+            struct.pack_into(">I", memory, real_base - base + 0x318, dolphin.RDRAM_SIZE)
+
+        def tick(_) -> None:
+            memory[mailbox + 23] += 1
+
+        bridge = object.__new__(dolphin.Bridge)
+        bridge.header = (bytes(0x18) + b"APIPC001" + bytes(0x14)
+                         + self.OOT.to_bytes(3, "big") + self.MM.to_bytes(3, "big"))
+        bridge.rdram_base, bridge.base_found, bridge.next_locate = dolphin.RDRAM_BASE, False, 0.0
+        bridge.dolphin = mock.Mock(read_bytes=lambda a, n: bytes(memory[a - base:a - base + n]))
+        with mock.patch.object(dolphin.time, "sleep", tick):
+            bridge.locate_rdram()
+        return bridge
+
+    def test_base_does_not_depend_on_the_first_live_game(self) -> None:
+        for live in (self.OOT, self.MM):
+            for real_base, size_word in ((dolphin.RDRAM_BASE, False), (dolphin.RDRAM_BASE, True),
+                                         (0x80F1D0E0, False), (0x80900000, True)):
+                with self.subTest(live=hex(live), base=hex(real_base), size_word=size_word):
+                    bridge = self.locate(real_base, live, size_word)
+                    self.assertTrue(bridge.base_found)
+                    self.assertEqual(real_base, bridge.rdram_base)
+
+
 class HeaderTest(unittest.TestCase):
     def test_header_across_a_chunk_boundary(self) -> None:
         base, size = dolphin.MEM1

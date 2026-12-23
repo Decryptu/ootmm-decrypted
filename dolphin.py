@@ -30,6 +30,7 @@ CORE_OPTIONS = {"RAMOverrideEnable": "True", "MEM1Size": "25165824", "MEM2Size":
 INTERFACE_OPTIONS = {"UsePanicHandlers": "False"}
 RDRAM_BASE = 0x8081D0C0  # the emulated N64 RAM inside Wii MEM1
 RDRAM_SIZE = 8 << 20
+OS_MEM_SIZE_OFFSET = 0x318  # where N64 games find the size of their RAM
 MEM1 = (0x80000000, 24 << 20)
 PORTS = range(43055, 43060)
 
@@ -608,6 +609,14 @@ class Bridge:
             index = data.find(b"OoTMM-IPC-RAM-1\0", index + 1)
         if not candidates:
             return
+
+        # Either game's address fits a mailbox, so the live one can also yield a wrong base. Try first the bases with
+        # the N64's memory size word, then the known base.
+        def rank(candidate: tuple[int, int]) -> tuple[bool, bool]:
+            word = candidate[0] - mem_base + OS_MEM_SIZE_OFFSET
+            return data[word:word + 4] != RDRAM_SIZE.to_bytes(4, "big"), candidate[0] != RDRAM_BASE
+
+        candidates.sort(key=rank)
         before = [self.dolphin.read_bytes(mailbox + 20, 4) for _, mailbox in candidates]
         time.sleep(0.2)
         for (base, mailbox), alive in zip(candidates, before):

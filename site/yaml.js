@@ -108,7 +108,7 @@ function exportedCosmetics(exported, { booleans, colors, colorNames }) {
 function playerYaml(name, goal, options = {}) {
   name = name.trim();
   checkName(name);
-  if (!["both", "ganon", "majora", "any"].includes(goal)) throw new Error("Choose a supported goal.");
+  if (!["both", "ganon", "majora", "any", "triforce", "triforce3"].includes(goal)) throw new Error("Choose a supported goal.");
   const lines = [`name: ${JSON.stringify(name)}`, "game: OOTxMM", "OOTxMM:", `  goal: ${goal}`];
   for (const [key, value] of Object.entries(options)) {
     if (key !== "goal") lines.push(`  ${key}: ${JSON.stringify(value)}`);

@@ -38,7 +38,9 @@ def option_specs() -> dict:
         elif kind in ("Toggle", "DefaultOnToggle"):
             specs[key] = {"type": "toggle", "default": kind == "DefaultOnToggle"}
         elif kind == "OptionSet":
-            specs[key] = {"type": "set", "values": ast.literal_eval(fields["valid_keys"]), "default": []}
+            default = fields.get("default")  # frozenset([...])
+            specs[key] = {"type": "set", "values": ast.literal_eval(fields["valid_keys"]),
+                          "default": sorted(ast.literal_eval(default.args[0])) if default and default.args else []}
         elif kind == "Range":
             specs[key] = {"type": "range", "min": ast.literal_eval(fields["range_start"]),
                           "max": ast.literal_eval(fields["range_end"]), "default": ast.literal_eval(fields["default"])}
