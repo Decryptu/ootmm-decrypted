@@ -67,6 +67,29 @@ def item_names() -> dict:
     return {item["id"]: item["name"] for item in items}
 
 
+def map_data() -> dict:
+    """Compact location catalog for the browser live map tracker."""
+    check_info = json.loads((ROOT / "raw" / "GreatCheckInfoJSONdump.json").read_text(encoding="utf-8"))
+    loc_ids = json.loads((ROOT / "raw" / "LocationIDs.json").read_text(encoding="utf-8"))
+    locations = []
+    for name, loc_id in loc_ids.items():
+        info = check_info.get(name) or []
+        game = "MM" if name.startswith("MM ") else "OoT"
+        short = name[3:] if name.startswith(("MM ", "OOT ")) else (name[4:] if name.startswith("OoT ") else name)
+        region = short.split(" ", 2)[0]
+        if len(info) >= 2 and isinstance(info[1], str) and info[1]:
+            region = info[1]
+        locations.append({
+            "id": loc_id,
+            "name": name,
+            "game": game,
+            "region": region,
+            "type": info[0] if len(info) >= 1 else "",
+            "dungeon": bool(info[2]) if len(info) >= 3 else False,
+        })
+    return {"locations": locations}
+
+
 def main():
     if DEST.exists():
         shutil.rmtree(DEST)
@@ -88,6 +111,7 @@ def main():
         {"options": option_specs(), "ootmmDefaults": defaults, "itemNames": item_names(),
          "cosmetics": cosmetic_specs()},
         separators=(",", ":")), encoding="utf-8")
+    (DEST / "map-data.json").write_text(json.dumps(map_data(), separators=(",", ":")), encoding="utf-8")
     print(DEST)
 
 

@@ -29,6 +29,7 @@ class OOTxMM(World):
     web = web_world.OOTxMMWebWorld()
     options_dataclass = OOTxMMOptions
     options: OOTxMMOptions
+    ut_can_gen_without_yaml = True
     
     
     location_name_to_id = locations.LOCATION_NAME_TO_ID
@@ -36,12 +37,25 @@ class OOTxMM(World):
     
     origin_region_name = "OOT SPAWN"
 
+    @staticmethod
+    def interpret_slot_data(slot_data: dict[str, Any]) -> dict[str, Any]:
+        return slot_data
+
     def generate_early(self) -> None:
-        self.ootmm_settings = ootmm_settings(self.options)
-        if self.ootmm_settings["goal"] == "triforce":
-            self.ootmm_settings["triforceGoal"] = min(self.ootmm_settings["triforceGoal"],
-                                                     self.ootmm_settings["triforcePieces"])
-        self.prices = prices.generate(self.ootmm_settings, self.random)
+        passthrough = getattr(self.multiworld, "re_gen_passthrough", None)
+        ut_slot_data = passthrough.get(self.game) if isinstance(passthrough, dict) else None
+        if isinstance(ut_slot_data, dict) and isinstance(ut_slot_data.get("settings"), dict):
+            self.ootmm_settings = dict(ut_slot_data["settings"])
+            if isinstance(ut_slot_data.get("prices"), dict):
+                self.prices = dict(ut_slot_data["prices"])
+            else:
+                self.prices = prices.generate(self.ootmm_settings, self.random)
+        else:
+            self.ootmm_settings = ootmm_settings(self.options)
+            if self.ootmm_settings["goal"] == "triforce":
+                self.ootmm_settings["triforceGoal"] = min(self.ootmm_settings["triforceGoal"],
+                                                         self.ootmm_settings["triforcePieces"])
+            self.prices = prices.generate(self.ootmm_settings, self.random)
         self.logic = logic.build({**self.ootmm_settings, "_prices": self.prices})
         self.goal_items = rules.triforce_items(self.ootmm_settings)
         self.progression_items = self.logic.items | self.goal_items.keys()
@@ -115,8 +129,8 @@ class OOTxMM(World):
             json.dump(data, f)
 
     def fill_slot_data(self) -> Mapping[str, Any]:
-        # The player's OoTMM settings, for the patch.
-        data = {"settings": self.ootmm_settings}
+        # The player's OoTMM settings and shop prices, for the patch and Universal Tracker.
+        data: dict[str, Any] = {"settings": self.ootmm_settings, "prices": self.prices}
         if self.goal_items:
             data["local_triforce"] = {
                 str(location.address): location.item.code

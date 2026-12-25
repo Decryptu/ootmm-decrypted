@@ -16,7 +16,7 @@ from NetUtils import ClientStatus
 import worlds._bizhawk as bizhawk
 from worlds._bizhawk.client import BizHawkClient
 
-from . import end_stats, items, locations, ootxmm_staticdata
+from . import end_stats, items, locations, ootxmm_staticdata, support_bundle
 
 if TYPE_CHECKING:
     from worlds._bizhawk.context import BizHawkClientContext
@@ -82,6 +82,10 @@ class OOTxMMClient(BizHawkClient):
         self.end_stats_shown = False
         self.end_stats_tab = None
         self.last_end_stats: end_stats.EndStats | None = None
+        self._commands_registered = False
+        self._dl_pending_cause: str | None = None
+        self._dl_cooldown_until: float = 0.0
+        self._dl_prev_health: int | None = None
 
     def reset(self) -> None:
         self.mailbox: int | None = None
@@ -130,6 +134,13 @@ class OOTxMMClient(BizHawkClient):
             self.run_stats = {}
             self.stats_loaded = False
             self.end_stats_shown = False
+        elif cmd == "Bounced" and "DeathLink" in (args.get("tags") or ()):
+            data = args.get("data") or {}
+            source = str(data.get("source") or "Someone").strip()
+            if source != ctx.player_names.get(ctx.slot, ""):
+                cause = str(data.get("cause") or f"DeathLink from {source}").strip()
+                self._dl_pending_cause = cause
+                logger.info("Received DeathLink: %s", cause)
         elif self.goal_key is not None:
             value = None
             stats_value = None
@@ -189,7 +200,74 @@ class OOTxMMClient(BizHawkClient):
         # positions), and waits for an ack before each pickup after the first: poll often.
         ctx.watcher_timeout = 0.125
         self.reset()
+        support_bundle.start_update_check_once()
+        self._register_commands(ctx)
         return True
+
+    def _register_commands(self, ctx: "BizHawkClientContext") -> None:
+        if self._commands_registered:
+            return
+        proc = getattr(ctx, "command_processor", None)
+        if proc is None:
+            return
+        self._commands_registered = True
+        client_ref = self
+
+        def _cmd_support_bundle() -> None:
+            """Export a password-redacted ZIP support bundle for troubleshooting."""
+            try:
+                path = support_bundle.export_support_bundle(client_ref, ctx)
+                proc.output(f"Support bundle exported to {path}")
+            except Exception as exc:
+                proc.output(f"Could not export support bundle: {exc}")
+
+        def _cmd_deathlink() -> None:
+            """Toggle opt-in client-side DeathLink (requires ROM mailbox directory)."""
+            enabled = "DeathLink" not in ctx.tags
+            import asyncio
+            asyncio.create_task(ctx.update_death_link(enabled))
+            proc.output(f"DeathLink {'enabled' if enabled else 'disabled'}.")
+
+        proc._cmd_support_bundle = _cmd_support_bundle
+        proc._cmd_diagnostics = _cmd_support_bundle
+        proc._cmd_deathlink = _cmd_deathlink
+
+    async def _poll_deathlink(self, ctx: "BizHawkClientContext") -> None:
+        if "DeathLink" not in ctx.tags or self.mailbox is None or len(self.rom_mailboxes) != 2:
+            self._dl_prev_health = None
+            return
+        # OoT save context healthCapacity/health at 0x11A5FE/0x11A600; MM at 0x1EF6A8/0x1EF6AA.
+        if self.mailbox == self.rom_mailboxes[0]:
+            cap_addr, hp_addr, game_label = 0x11A5FE, 0x11A600, "Ocarina of Time"
+        elif self.mailbox == self.rom_mailboxes[1]:
+            cap_addr, hp_addr, game_label = 0x1EF6A8, 0x1EF6AA, "Majora's Mask"
+        else:
+            return
+        try:
+            raw = (await bizhawk.read(ctx.bizhawk_ctx, [(cap_addr, 4, RDRAM)]))[0]
+        except bizhawk.RequestFailedError:
+            return
+        health_cap, health = struct.unpack(">HH", raw)
+        if not (0x30 <= health_cap <= 0x140):
+            self._dl_prev_health = None
+            return
+        now = time.monotonic()
+        if self._dl_pending_cause is not None and health > 0 and now >= self._dl_cooldown_until:
+            cause = self._dl_pending_cause
+            self._dl_pending_cause = None
+            self._dl_cooldown_until = now + 8.0
+            self._dl_prev_health = 0
+            try:
+                await bizhawk.write(ctx.bizhawk_ctx, [(hp_addr, [0, 0], RDRAM)])
+                logger.info("Applied DeathLink in %s: %s", game_label, cause)
+            except bizhawk.RequestFailedError:
+                pass
+            return
+        if self._dl_prev_health is not None and self._dl_prev_health > 0 and health == 0 and now >= self._dl_cooldown_until:
+            self._dl_cooldown_until = now + 8.0
+            player = ctx.player_names.get(ctx.slot, "Link") if ctx.slot is not None else "Link"
+            await ctx.send_death(f"{player} fell in {game_label}.")
+        self._dl_prev_health = health
 
     async def find_mailbox(self, ctx: "BizHawkClientContext") -> None:
         # The magic is also in the game's code as a string constant, and after a game switch the other game's
@@ -456,6 +534,7 @@ class OOTxMMClient(BizHawkClient):
             self.reset()
             return
         self.seq_net = seq_after
+        await self._poll_deathlink(ctx)
 
         if not ctx.finished_game and self.goal_reached(ctx):
             now_wall = _wall_time()

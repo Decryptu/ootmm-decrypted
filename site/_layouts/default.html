@@ -19,6 +19,7 @@
         <a href="{{ '/' | relative_url }}" {% if page.title == 'Player hub' %}aria-current="page"{% endif %}><span class="controller b" aria-hidden="true">B</span> Player hub</a>
         <a href="{{ '/setup.html' | relative_url }}" {% if page.title == 'Setup guide' %}aria-current="page"{% endif %}><span class="controller a" aria-hidden="true">A</span> Setup guide</a>
         <a href="{{ '/game.html' | relative_url }}" {% if page.title == 'About the game' %}aria-current="page"{% endif %}><span class="controller c" aria-hidden="true">C</span> Game details</a>
+        <a href="{{ '/map.html' | relative_url }}" {% if page.title == 'Live map' %}aria-current="page"{% endif %}><span class="controller a" aria-hidden="true">M</span> Live map</a>
       </nav>
     </header>
     <main id="main" {% unless page.title == 'Player hub' %}class="guide pause-screen"{% endunless %}>{% if page.title == 'Setup guide' %}

@@ -33,6 +33,7 @@ WORLD_FILES = [
     "prices.py",
     "regions.py",
     "rules.py",
+    "support_bundle.py",
     "web_world.py",
     "world.py",
     "LICENSE",

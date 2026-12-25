@@ -1,0 +1,40 @@
+---
+layout: default
+title: Live map
+---
+
+<h1>Live Check Tracker</h1>
+<p>Connect directly to your Archipelago room in read-only tracker mode to monitor checked and remaining checks across Ocarina of Time and Majora’s Mask.</p>
+
+<section class="tracker-bar" style="display:grid;gap:0.75rem;margin:1rem 0;padding:1rem;border:1px solid rgba(255,255,255,0.18);border-radius:8px;">
+  <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+    <input id="ap-address" type="text" placeholder="archipelago.gg:38281" style="flex:2;min-width:180px;padding:0.45rem 0.6rem;">
+    <input id="ap-slot" type="text" placeholder="Slot name" style="flex:1;min-width:130px;padding:0.45rem 0.6rem;">
+    <input id="ap-password" type="password" placeholder="Password (optional)" style="flex:1;min-width:130px;padding:0.45rem 0.6rem;">
+    <button id="ap-connect" type="button" style="padding:0.45rem 0.9rem;cursor:pointer;">Connect</button>
+    <button id="ap-disconnect" type="button" style="padding:0.45rem 0.9rem;cursor:pointer;" hidden>Disconnect</button>
+  </div>
+  <div id="ap-status" style="font-size:0.95rem;opacity:0.9;">Disconnected. Enter your room address and slot name to connect.</div>
+  <div id="ap-summary" style="display:flex;flex-wrap:wrap;gap:1rem;font-weight:600;"></div>
+</section>
+
+<section style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin:0.75rem 0;">
+  <input id="map-search" type="search" placeholder="Filter checks or regions…" style="flex:2;min-width:200px;padding:0.4rem 0.6rem;">
+  <select id="map-game" style="padding:0.4rem 0.6rem;">
+    <option value="all">Both games (OoT + MM)</option>
+    <option value="OoT">Ocarina of Time</option>
+    <option value="MM">Majora’s Mask</option>
+  </select>
+  <select id="map-state" style="padding:0.4rem 0.6rem;">
+    <option value="unchecked">Unchecked only</option>
+    <option value="all">All checks</option>
+    <option value="checked">Checked only</option>
+  </select>
+  <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;">
+    <input id="map-dungeons" type="checkbox"> Dungeons only
+  </label>
+</section>
+
+<div id="map-regions" style="display:grid;gap:0.75rem;margin-top:1rem;">Loading location catalog…</div>
+
+<script src="{{ '/tracker.js' | relative_url }}" defer></script>

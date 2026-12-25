@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag name to dry-run validate (e.g. v0.0.24)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate version consistency
+        shell: bash
+        run: |
+          TAG="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          VER="${TAG#v}"
+          python - "$VER" <<'PY'
+          import json, pathlib, re, sys
+          ver = sys.argv[1]
+          ap = json.loads(pathlib.Path("archipelago.json").read_text(encoding="utf-8"))["world_version"]
+          ts = re.search(r"WORLD_VERSION\s*=\s*['\"]([^'\"]+)['\"]", pathlib.Path("ootmm-ap/ap-patch.ts").read_text(encoding="utf-8")).group(1)
+          mismatches = {k: v for k, v in [("archipelago.json", ap), ("ootmm-ap/ap-patch.ts", ts)] if v != ver}
+          if mismatches:
+              sys.exit(f"Version mismatch against {ver}: {mismatches}")
+          print(f"All versions match {ver}")
+          PY
+
+      - name: Build ootxmm.apworld and host bundle
+        run: |
+          mkdir -p dist
+          python tools/build_apworld.py dist/ootxmm.apworld
+          python tools/package_host.py dist/ootxmm-host.zip
+          (cd dist && sha256sum ootxmm.apworld > ootxmm.apworld.sha256 && sha256sum ootxmm-host.zip > ootxmm-host.zip.sha256)
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              dist/ootxmm.apworld \
+              dist/ootxmm.apworld.sha256 \
+              dist/ootxmm-host.zip \
+              dist/ootxmm-host.zip.sha256 \
+              --clobber
+          else
+            gh release create "$TAG" \
+              dist/ootxmm.apworld \
+              dist/ootxmm.apworld.sha256 \
+              dist/ootxmm-host.zip \
+              dist/ootxmm-host.zip.sha256 \
+              --title "OoTMM Decrypted ${TAG}" \
+              --generate-notes \
+              --verify-tag
+          fi
