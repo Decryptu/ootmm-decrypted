@@ -48,15 +48,31 @@ def song_locations(settings) -> set[str]:
     return names
 
 
-def _dungeon_groups() -> list[tuple[set[str], set[str]]]:
+def _dungeon_locations(world: OOTxMM | None = None) -> dict[str, set[str]]:
+    dungeons = {dungeon: set(locs) for dungeon, locs in _fill["dungeons"].items()}
+    entrances = getattr(world, "entrances", None) if world is not None else None
+    if not entrances:
+        return dungeons
+    for dst_name in entrances.values():
+        dst = logic.BOSS_ENTRANCES[dst_name]
+        dungeons[dst["dungeon"]] -= set(dst["locations"])
+    for src_name, dst_name in entrances.items():
+        src = logic.BOSS_ENTRANCES[src_name]
+        dst = logic.BOSS_ENTRANCES[dst_name]
+        dungeons[src["dungeon"]] |= set(dst["locations"])
+    return dungeons
+
+
+def _dungeon_groups(world: OOTxMM | None = None) -> list[tuple[set[str], set[str]]]:
     # fixDungeon: Stone Tower's items also go to Inverted Stone Tower, Ganon's Castle's to Ganon's Tower.
+    dungeons = _dungeon_locations(world)
     groups = []
     for dungeon, items in _fill["dungeonItems"].items():
-        locations = set(_fill["dungeons"][dungeon])
+        locations = set(dungeons[dungeon])
         if dungeon == "ST":
-            locations |= set(_fill["dungeons"]["IST"])
+            locations |= dungeons["IST"]
         if dungeon == "Ganon":
-            locations |= set(_fill["dungeons"]["Tower"])
+            locations |= dungeons["Tower"]
         if items:
             groups.append((set(items), locations))
     return groups
@@ -122,7 +138,8 @@ def _groups(world: OOTxMM) -> list[tuple[set[str], set[str]]]:
         groups.append((SONG_ITEMS, song_locations(world.ootmm_settings)))
     unrestricted = set().union(*(items for key, items in DUNGEON_SETTINGS.items()
                                  if logic._value(world.ootmm_settings, key) != ("ganon" if key == "ganonBossKey" else "ownDungeon")))
-    return groups + [(items - unrestricted, locations) for items, locations in DUNGEON_GROUPS]
+    dungeon_groups = _dungeon_groups(world) if getattr(world, "entrances", None) else DUNGEON_GROUPS
+    return groups + [(items - unrestricted, locations) for items, locations in dungeon_groups]
 
 def _symbolic(item: Item) -> str:
     from .items import ITEM_BY_NAME
@@ -197,8 +214,9 @@ def _place_group(world: OOTxMM, items: set[str], names: set[str], placed: list[L
 
 def reward_locations(world: OOTxMM) -> set[str]:
     """OoTMM's eligible reward dungeons; Stone Tower includes its inverted layout."""
-    names = set().union(*(set(_fill["dungeons"][dungeon]) for dungeon in _fill["rewardDungeons"]))
-    names |= set(_fill["dungeons"]["IST"])
+    dungeons = _dungeon_locations(world)
+    names = set().union(*(dungeons[dungeon] for dungeon in _fill["rewardDungeons"]))
+    names |= dungeons["IST"]
     if logic._value(world.ootmm_settings, "songs") == "songLocations":
         names -= song_locations(world.ootmm_settings)
     return names
@@ -236,10 +254,11 @@ def reserve_limited_dungeons(multiworld) -> None:
     if not limited:
         return
     for world in worlds:
+        dungeons = _dungeon_locations(world)
         for dungeon in _fill["rewardDungeons"]:
-            names = set(_fill["dungeons"][dungeon])
+            names = set(dungeons[dungeon])
             if dungeon == "ST":
-                names |= set(_fill["dungeons"]["IST"])
+                names |= dungeons["IST"]
             locations = [location for location in multiworld.get_locations(world.player)
                          if location.name in names]
             for location in locations:

@@ -255,7 +255,8 @@
   "sharedMaskGerudo",
   "sharedMaskSkull",
   "sharedMaskSpooky",
-  "sharedBottles"
+  "sharedBottles",
+  "erBoss"
  ],
  "patch": [
   "crossGameFw",
@@ -379,7 +380,6 @@
   "erSelfLoops",
   "erNoPolarity",
   "erDecoupled",
-  "erBoss",
   "erDungeons",
   "erMajorDungeons",
   "erMinorDungeons",

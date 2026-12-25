@@ -3914,6 +3914,269 @@
    "MM Clock Tower Roof Skull Kid Song of Time"
   ]
  },
+ "bossEntrances": [
+  {
+   "entrance": "OOT_BOSS_DEKU_TREE",
+   "game": "oot",
+   "from": "OOT Deku Tree Before Boss",
+   "to": "OOT Deku Tree Boss",
+   "dungeon": "DT",
+   "event": "OOT_BOSS_GOHMA",
+   "eventClear": null,
+   "areas": [
+    "OOT Deku Tree After Boss",
+    "OOT Deku Tree Boss"
+   ],
+   "locations": [
+    "OOT Deku Tree Boss",
+    "OOT Deku Tree Boss Container",
+    "OOT Deku Tree Boss Grass 1",
+    "OOT Deku Tree Boss Grass 2",
+    "OOT Deku Tree Boss Grass 3",
+    "OOT Deku Tree Boss Grass 4",
+    "OOT Deku Tree Boss Grass 5",
+    "OOT Deku Tree Boss Grass 6",
+    "OOT Deku Tree Boss Grass 7",
+    "OOT Deku Tree Boss Grass 8"
+   ]
+  },
+  {
+   "entrance": "OOT_BOSS_DODONGO_CAVERN",
+   "game": "oot",
+   "from": "OOT Dodongo Cavern Pre-Boss Lobby",
+   "to": "OOT Dodongo Cavern Boss",
+   "dungeon": "DC",
+   "event": "OOT_BOSS_KING_DODONGO",
+   "eventClear": null,
+   "areas": [
+    "OOT Dodongo Cavern After Boss",
+    "OOT Dodongo Cavern Boss"
+   ],
+   "locations": [
+    "OOT Dodongo Cavern Boss",
+    "OOT Dodongo Cavern Boss Chest",
+    "OOT Dodongo Cavern Boss Container"
+   ]
+  },
+  {
+   "entrance": "OOT_BOSS_JABU_JABU",
+   "game": "oot",
+   "from": "OOT Jabu-Jabu Pre-Boss Room",
+   "to": "OOT Jabu-Jabu Boss",
+   "dungeon": "JJ",
+   "event": "OOT_BOSS_BARINADE",
+   "eventClear": null,
+   "areas": [
+    "OOT Jabu-Jabu After Boss",
+    "OOT Jabu-Jabu Boss"
+   ],
+   "locations": [
+    "OOT Jabu-Jabu Boss",
+    "OOT Jabu-Jabu Boss Container",
+    "OOT Jabu-Jabu Boss Pot 1",
+    "OOT Jabu-Jabu Boss Pot 2",
+    "OOT Jabu-Jabu Boss Pot 3",
+    "OOT Jabu-Jabu Boss Pot 4",
+    "OOT Jabu-Jabu Boss Pot 5",
+    "OOT Jabu-Jabu Boss Pot 6"
+   ]
+  },
+  {
+   "entrance": "OOT_BOSS_TEMPLE_FOREST",
+   "game": "oot",
+   "from": "OOT Forest Temple Antichamber Room Hallway Before Boss",
+   "to": "OOT Forest Temple Boss",
+   "dungeon": "Forest",
+   "event": "OOT_BOSS_PHANTOM_GANON",
+   "eventClear": null,
+   "areas": [
+    "OOT Forest Temple After Boss",
+    "OOT Forest Temple Boss"
+   ],
+   "locations": [
+    "OOT Forest Temple Boss",
+    "OOT Forest Temple Boss Container"
+   ]
+  },
+  {
+   "entrance": "OOT_BOSS_TEMPLE_FIRE",
+   "game": "oot",
+   "from": "OOT Fire Temple Pre-Boss",
+   "to": "OOT Fire Temple Boss",
+   "dungeon": "Fire",
+   "event": "OOT_BOSS_VOLVAGIA",
+   "eventClear": null,
+   "areas": [
+    "OOT Fire Temple After Boss",
+    "OOT Fire Temple Boss"
+   ],
+   "locations": [
+    "OOT Fire Temple Boss",
+    "OOT Fire Temple Boss Container"
+   ]
+  },
+  {
+   "entrance": "OOT_BOSS_TEMPLE_WATER",
+   "game": "oot",
+   "from": "OOT Water Temple Antichamber Room",
+   "to": "OOT Water Temple Boss",
+   "dungeon": "Water",
+   "event": "OOT_BOSS_MORPHA",
+   "eventClear": "OOT_CLEAR_STATE_LAKE",
+   "areas": [
+    "OOT Water Temple After Boss",
+    "OOT Water Temple Boss"
+   ],
+   "locations": [
+    "OOT Water Temple Boss",
+    "OOT Water Temple Boss HC"
+   ]
+  },
+  {
+   "entrance": "OOT_BOSS_TEMPLE_SHADOW",
+   "game": "oot",
+   "from": "OOT Shadow Temple Pre-Boss",
+   "to": "OOT Shadow Temple Boss",
+   "dungeon": "Shadow",
+   "event": "OOT_BOSS_BONGO_BONGO",
+   "eventClear": null,
+   "areas": [
+    "OOT Shadow Temple After Boss",
+    "OOT Shadow Temple Boss"
+   ],
+   "locations": [
+    "OOT Shadow Temple Boss",
+    "OOT Shadow Temple Boss HC"
+   ]
+  },
+  {
+   "entrance": "OOT_BOSS_TEMPLE_SPIRIT",
+   "game": "oot",
+   "from": "OOT Spirit Temple Statue",
+   "to": "OOT Spirit Temple Boss",
+   "dungeon": "Spirit",
+   "event": "OOT_BOSS_TWINROVA",
+   "eventClear": null,
+   "areas": [
+    "OOT Spirit Temple After Boss",
+    "OOT Spirit Temple Boss"
+   ],
+   "locations": [
+    "OOT Spirit Temple Boss",
+    "OOT Spirit Temple Boss HC"
+   ]
+  },
+  {
+   "entrance": "MM_BOSS_TEMPLE_WOODFALL",
+   "game": "mm",
+   "from": "MM Woodfall Temple Boss Access",
+   "to": "MM Woodfall Temple Boss",
+   "dungeon": "WF",
+   "event": "MM_BOSS_ODOLWA",
+   "eventClear": "MM_CLEAR_STATE_WOODFALL",
+   "areas": [
+    "MM Woodfall Temple After Boss",
+    "MM Woodfall Temple Boss"
+   ],
+   "locations": [
+    "MM Woodfall Temple Boss",
+    "MM Woodfall Temple Boss Container",
+    "MM Woodfall Temple Boss Grass 01",
+    "MM Woodfall Temple Boss Grass 02",
+    "MM Woodfall Temple Boss Grass 03",
+    "MM Woodfall Temple Boss Grass 04",
+    "MM Woodfall Temple Boss Grass 05",
+    "MM Woodfall Temple Boss Grass 06",
+    "MM Woodfall Temple Boss Grass 07",
+    "MM Woodfall Temple Boss Grass 08",
+    "MM Woodfall Temple Boss Grass 09",
+    "MM Woodfall Temple Boss Grass 10",
+    "MM Woodfall Temple Boss Grass 11",
+    "MM Woodfall Temple Boss Grass 12",
+    "MM Woodfall Temple Boss Grass 13",
+    "MM Woodfall Temple Boss Grass 14",
+    "MM Woodfall Temple Boss Grass 15",
+    "MM Woodfall Temple Boss Grass 16"
+   ]
+  },
+  {
+   "entrance": "MM_BOSS_TEMPLE_SNOWHEAD",
+   "game": "mm",
+   "from": "MM Snowhead Temple Boss Access",
+   "to": "MM Snowhead Temple Boss",
+   "dungeon": "SH",
+   "event": "MM_BOSS_GOHT",
+   "eventClear": "MM_CLEAR_STATE_SNOWHEAD",
+   "areas": [
+    "MM Snowhead Temple After Boss",
+    "MM Snowhead Temple Boss"
+   ],
+   "locations": [
+    "MM Snowhead Temple Boss",
+    "MM Snowhead Temple Boss HC",
+    "MM Snowhead Temple Boss Pot 01",
+    "MM Snowhead Temple Boss Pot 02",
+    "MM Snowhead Temple Boss Pot 03",
+    "MM Snowhead Temple Boss Pot 04",
+    "MM Snowhead Temple Boss Pot 05",
+    "MM Snowhead Temple Boss Pot 06",
+    "MM Snowhead Temple Boss Pot 07",
+    "MM Snowhead Temple Boss Pot 08",
+    "MM Snowhead Temple Boss Pot 09",
+    "MM Snowhead Temple Boss Pot 10",
+    "MM Snowhead Temple Boss Pot Early 1",
+    "MM Snowhead Temple Boss Pot Early 2",
+    "MM Snowhead Temple Boss Pot Early 3",
+    "MM Snowhead Temple Boss Pot Early 4"
+   ]
+  },
+  {
+   "entrance": "MM_BOSS_TEMPLE_GREAT_BAY",
+   "game": "mm",
+   "from": "MM Great Bay Temple Boss Access",
+   "to": "MM Great Bay Temple Boss",
+   "dungeon": "GB",
+   "event": "MM_BOSS_GYORG",
+   "eventClear": "MM_CLEAR_STATE_GREAT_BAY",
+   "areas": [
+    "MM Great Bay Temple After Boss",
+    "MM Great Bay Temple Boss"
+   ],
+   "locations": [
+    "MM Great Bay Temple Boss",
+    "MM Great Bay Temple Boss HC",
+    "MM Great Bay Temple Boss Pot 1",
+    "MM Great Bay Temple Boss Pot 2",
+    "MM Great Bay Temple Boss Pot 3",
+    "MM Great Bay Temple Boss Pot 4",
+    "MM Great Bay Temple Boss Pot Underwater 1",
+    "MM Great Bay Temple Boss Pot Underwater 1",
+    "MM Great Bay Temple Boss Pot Underwater 2",
+    "MM Great Bay Temple Boss Pot Underwater 2",
+    "MM Great Bay Temple Boss Pot Underwater 3",
+    "MM Great Bay Temple Boss Pot Underwater 3",
+    "MM Great Bay Temple Boss Pot Underwater 4",
+    "MM Great Bay Temple Boss Pot Underwater 4"
+   ]
+  },
+  {
+   "entrance": "MM_BOSS_TEMPLE_STONE_TOWER",
+   "game": "mm",
+   "from": "MM Stone Tower Temple Boss Access",
+   "to": "MM Stone Tower Temple Boss",
+   "dungeon": "IST",
+   "event": "MM_BOSS_TWINMOLD",
+   "eventClear": "MM_CLEAR_STATE_IKANA",
+   "areas": [
+    "MM Stone Tower After Boss",
+    "MM Stone Tower Temple Boss"
+   ],
+   "locations": [
+    "MM Stone Tower Temple Inverted Boss",
+    "MM Stone Tower Temple Inverted Boss HC"
+   ]
+  }
+ ],
  "dungeonItems": {
   "DT": [
    "OOT_MAP_DT",

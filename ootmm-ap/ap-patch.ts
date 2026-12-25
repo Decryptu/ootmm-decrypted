@@ -18,7 +18,8 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { COLORS, COSMETICS, Monitor, makeRegion, options, randomInt, resolveMmAgeRequirements, SETTINGS, shuffle } from '@ootmm/core';
-import { solvedWorldState, logicPassCloak, itemByID, ItemGroups, ItemHelpers, makeLocation, makePlayerItem } from '@ootmm/logic';
+import { ENTRANCES } from '@ootmm/data';
+import { BOSS_METADATA, solvedWorldState, logicPassCloak, itemByID, ItemGroups, ItemHelpers, makeLocation, makePlayerItem } from '@ootmm/logic';
 /* Not exported by the package */
 import { logicPassHash } from '../../../logic/src/misc';
 import { custom } from '../combo/custom';
@@ -29,11 +30,11 @@ import { Patchfile } from '../combo/patch-build/patchfile';
 import { makeAddresses } from '../combo/addresses';
 
 /* The world release this builder matches: archipelago.json's world_version (checked by test/test_patch_version.py) */
-const WORLD_VERSION = '0.0.24';
+const WORLD_VERSION = '0.0.25';
 /* Oldest world whose seeds this builder still rebuilds the same way. Keep it when a release only fixes the ROM or
  * the emulators, so players in a running game rebuild their ROM on the same seed. Raise it to WORLD_VERSION when
  * generation, settings or the player file change. OOTXMM_ANY_WORLD_VERSION=1 skips the check (at your own risk). */
-const MIN_SEED_WORLD_VERSION = '0.0.17';
+const MIN_SEED_WORLD_VERSION = '0.0.25';
 
 function versionKey(version: string): number[] {
   return version.split('.').map(Number);
@@ -74,6 +75,7 @@ type PlayerFile = {
   /* OoTMM settings, keyed and valued as OoTMM's, sets as lists */
   settings: { [k: string]: unknown };
   prices?: number[];
+  entrances?: { [k: string]: string };
   gossip?: string[];
   /* OoTMM cosmetics chosen by the player (cosmetics.py); files such as custom models are not supported */
   cosmetics?: { [k: string]: unknown };
@@ -114,6 +116,39 @@ function cosmeticsInput(data: PlayerFile['cosmetics']) {
   return result;
 }
 
+const BOSS_ENTRANCES = new Set<string>(BOSS_METADATA.map((b) => b.entrance));
+
+function bossEntrancesInput(erBoss: unknown, entrances: PlayerFile['entrances']): { [k: string]: string } {
+  if (erBoss === undefined || erBoss === 'none') {
+    if (entrances && Object.keys(entrances).length > 0) {
+      throw new Error('Unexpected boss entrances when erBoss is none');
+    }
+    return {};
+  }
+  if (erBoss !== 'ownGame' && erBoss !== 'full') {
+    throw new Error(`Unsupported erBoss mode: ${JSON.stringify(erBoss)}`);
+  }
+  if (!entrances || typeof entrances !== 'object' || Array.isArray(entrances)) {
+    throw new Error(`erBoss=${erBoss} requires an Archipelago boss entrance mapping`);
+  }
+  const keys = Object.keys(entrances);
+  const values = Object.values(entrances);
+  if (keys.length !== BOSS_ENTRANCES.size || new Set(keys).size !== BOSS_ENTRANCES.size || new Set(values).size !== BOSS_ENTRANCES.size) {
+    throw new Error('Invalid Archipelago boss entrance mapping: expected a bijection of all 12 boss doors');
+  }
+  const result: { [k: string]: string } = {};
+  for (const [src, dst] of Object.entries(entrances)) {
+    if (!BOSS_ENTRANCES.has(src) || typeof dst !== 'string' || !BOSS_ENTRANCES.has(dst)) {
+      throw new Error(`Invalid boss entrance mapping: ${src} -> ${String(dst)}`);
+    }
+    if (erBoss === 'ownGame' && ENTRANCES[src as keyof typeof ENTRANCES].game !== ENTRANCES[dst as keyof typeof ENTRANCES].game) {
+      throw new Error(`Cross-game boss entrance mapping not allowed under erBoss=ownGame: ${src} -> ${dst}`);
+    }
+    result[src] = dst;
+  }
+  return result;
+}
+
 function settingsInput(data: PlayerFile['settings']) {
   const result: { [k: string]: unknown } = {};
   for (const [key, value] of Object.entries(data)) {
@@ -124,6 +159,39 @@ function settingsInput(data: PlayerFile['settings']) {
     const setting = SETTINGS.find((x) => x.key === key);
     if (!setting) throw new Error(`Unknown OoTMM setting: ${key}`);
     result[key] = (setting.type === 'set' && Array.isArray(value)) ? { type: 'specific', values: value } : value;
+  }
+  return result;
+}
+
+const BOSS_ENTRANCES = new Set<string>(BOSS_METADATA.map((b) => b.entrance));
+
+function bossEntrancesInput(erBoss: unknown, entrances: PlayerFile['entrances']): { [k: string]: string } {
+  if (erBoss === undefined || erBoss === 'none') {
+    if (entrances && Object.keys(entrances).length > 0) {
+      throw new Error('Unexpected boss entrances when erBoss is none');
+    }
+    return {};
+  }
+  if (erBoss !== 'ownGame' && erBoss !== 'full') {
+    throw new Error(`Unsupported erBoss mode: ${JSON.stringify(erBoss)}`);
+  }
+  if (!entrances || typeof entrances !== 'object' || Array.isArray(entrances)) {
+    throw new Error(`erBoss=${erBoss} requires an Archipelago boss entrance mapping`);
+  }
+  const keys = Object.keys(entrances);
+  const values = Object.values(entrances);
+  if (keys.length !== BOSS_ENTRANCES.size || new Set(keys).size !== BOSS_ENTRANCES.size || new Set(values).size !== BOSS_ENTRANCES.size) {
+    throw new Error('Invalid Archipelago boss entrance mapping: expected a bijection of all 12 boss doors');
+  }
+  const result: { [k: string]: string } = {};
+  for (const [src, dst] of Object.entries(entrances)) {
+    if (!BOSS_ENTRANCES.has(src) || typeof dst !== 'string' || !BOSS_ENTRANCES.has(dst)) {
+      throw new Error(`Invalid boss entrance mapping: ${src} -> ${String(dst)}`);
+    }
+    if (erBoss === 'ownGame' && ENTRANCES[src as keyof typeof ENTRANCES].game !== ENTRANCES[dst as keyof typeof ENTRANCES].game) {
+      throw new Error(`Cross-game boss entrance mapping not allowed under erBoss=ownGame: ${src} -> ${dst}`);
+    }
+    result[src] = dst;
   }
   return result;
 }
@@ -181,10 +249,21 @@ async function buildPlayer(playerPath: string, ootPath: string, mmPath: string, 
       (!Array.isArray(player.gossip) || player.gossip.some(text => typeof text !== 'string' || !text.trim())))
     throw new Error('Invalid Archipelago gossip text');
 
+  const bossEntrances = bossEntrancesInput(player.settings.erBoss, player.entrances);
+  const parsedSettings = settingsInput(player.settings);
+  if (Object.keys(bossEntrances).length > 0) {
+    const existingPlando = (parsedSettings.plando as Record<string, unknown> | undefined) ?? {};
+    parsedSettings.plando = {
+      locations: {},
+      songEvents: { oot: {}, mm: {} },
+      ...existingPlando,
+      entrances: bossEntrances,
+    };
+  }
   const monitor = new Monitor({}, false);
   const opts = options({
     seed: player.seed,
-    settings: { ...settingsInput(player.settings), mode: 'single', players: 1, teams: 1, generateSpoilerLog: false } as any,
+    settings: { ...parsedSettings, mode: 'single', players: 1, teams: 1, generateSpoilerLog: false } as any,
     cosmetics: cosmeticsInput(player.cosmetics) as any,
   });
   const roms = await decompressGames(monitor, { oot: await readFileUint8(ootPath), mm: await readFileUint8(mmPath) });
@@ -197,6 +276,11 @@ async function buildPlayer(playerPath: string, ootPath: string, mmPath: string, 
   /* OoTMM's logic up to its fill, then our placements, then the passes that read them (hints) */
   const state = await solvedWorldState(monitor, opts);
   const world = state.worlds[OUR_WORLD];
+  for (const [src, dst] of Object.entries(bossEntrances)) {
+    if (world.entranceOverrides.get(src) !== dst) {
+      throw new Error(`OoTMM boss entrance override mismatch for ${src}: expected ${dst}, got ${world.entranceOverrides.get(src)}`);
+    }
+  }
   if (player.prices !== undefined) {
     if (!Array.isArray(player.prices) || player.prices.length !== world.prices.length ||
         player.prices.some(p => !Number.isInteger(p) || p < 0 || p > 9999))

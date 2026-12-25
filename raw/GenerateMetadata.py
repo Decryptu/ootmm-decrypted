@@ -245,6 +245,8 @@ def GenerateFillFile():
     import { Monitor, DEFAULT_SETTINGS } from './ootmm/packages/core/src/index.ts';
     import { worldState } from './ootmm/packages/logic/src/pipeline.ts';
     import { Items, ItemHelpers, ItemGroups, SharedItemGroups } from './ootmm/packages/logic/src/items/index.ts';
+    import { BOSS_METADATA } from './ootmm/packages/logic/src/data/boss.ts';
+    import { ENTRANCES } from './ootmm/packages/data/lib/entrances.ts';
     const transform = fs.readFileSync('ootmm/packages/logic/src/world/transform.ts', 'utf8');
     const poolItems = (source: string): string[] =>
       [...source.matchAll(/(Items|ItemGroups)\\.(\\w+)/g)].flatMap(([, kind, key]) =>
@@ -334,6 +336,25 @@ def GenerateFillFile():
         bossKeyShuffleMm: items.filter(i => ItemHelpers.isRegularBossKeyMm(i)).map(i => i.id).sort(),
       },
       dungeons: Object.fromEntries(Object.entries(world.dungeons).map(([k, v]: [string, any]) => [k, [...v].sort()])),
+      bossEntrances: BOSS_METADATA.map((boss) => {
+        const entr = (ENTRANCES as any)[boss.entrance];
+        if (!entr || entr.type !== 'boss') throw new Error(`Invalid boss entrance ${boss.entrance}`);
+        if (entr.reverse) throw new Error(`Unexpected reverse entrance on ${boss.entrance}`);
+        if (entr.game === 'mm' && !entr.flags.includes('no-sot')) throw new Error(`Expected no-sot on ${boss.entrance}`);
+        const areas = [...(world.dungeonsBossAreas[boss.dungeon] || [])].sort();
+        const locations = areas.flatMap((a) => Object.keys(world.areas[a].locations)).sort();
+        return {
+          entrance: boss.entrance,
+          game: entr.game,
+          from: entr.from,
+          to: entr.to,
+          dungeon: boss.dungeon,
+          event: boss.event,
+          eventClear: boss.eventClear ?? null,
+          areas,
+          locations,
+        };
+      }),
     }), 'utf8');
     """)
     with open("_fill.json", 'r') as file:
@@ -1056,6 +1077,7 @@ def GenerateTimeSamples():
     import { logicPassPrice } from './ootmm/packages/logic/src/price.ts';
     import { logicPassSongEvents } from './ootmm/packages/logic/src/misc/index.ts';
     import { logicPassEntrances } from './ootmm/packages/logic/src/solver/entrances.ts';
+    import { BOSS_METADATA } from './ootmm/packages/logic/src/data/boss.ts';
     import { Pathfinder } from './ootmm/packages/logic/src/pathfind/pathfind.ts';
     import { Items, makePlayerItem } from './ootmm/packages/logic/src/items/index.ts';
     const samples = [];
@@ -1063,11 +1085,16 @@ def GenerateTimeSamples():
       ...['none', 'oot', 'always'].map(ageChange => ({ageChange})),
       ...['vanilla', 'affordable', 'random', 'weighted'].map(mode =>
         ({shopShuffleOot: 'full', shopShuffleMm: 'full', priceOotShops: mode, priceMmShops: mode})),
+      {erBoss: 'ownGame'},
+      {erBoss: 'full'},
     ];
     for (const config of configurations) {
       const settings = {...DEFAULT_SETTINGS, ...config};
       let state: any = await worldState(new Monitor({ onLog: () => {} }), { seed: 'ootxmm', settings } as any);
-      for (const pass of [logicPassWorld, logicPassPrice, logicPassSongEvents, logicPassEntrances] as any[]) {
+      const passes = 'erBoss' in config
+        ? [logicPassPrice, logicPassSongEvents, logicPassEntrances]
+        : [logicPassWorld, logicPassPrice, logicPassSongEvents, logicPassEntrances];
+      for (const pass of passes as any[]) {
         state = { ...state, ...pass(state) };
       }
       const checks = JSON.parse(fs.readFileSync('GreatCheckItemJSONdump.json', 'utf8'));
@@ -1075,13 +1102,21 @@ def GenerateTimeSamples():
         'OOT_MASK_KEATON', 'OOT_MASK_TRUTH', 'OOT_MASK_BUNNY', 'OOT_MASK_GORON', 'OOT_MASK_ZORA', 'MM_MASK_DEKU', 'MM_SWORD'])] as string[];
       const inventories = 'priceOotShops' in config
         ? [[], ['OOT_WALLET', 'MM_WALLET']]
-        : [[], ['MM_OCARINA'], ['MM_SONG_TIME'], ['OOT_OCARINA', 'MM_OCARINA'], ['OOT_SONG_TIME']];
+        : 'erBoss' in config
+          ? [[], ['OOT_HAMMER'], ['MM_SONG_TIME']]
+          : [[], ['MM_OCARINA'], ['MM_SONG_TIME'], ['OOT_OCARINA', 'MM_OCARINA'], ['OOT_SONG_TIME']];
+      const extra: Record<string, any> = {_prices: state.worlds[0].prices};
+      if ('erBoss' in config) {
+        extra._entrances = Object.fromEntries(BOSS_METADATA.map((b) => [b.entrance, state.worlds[0].entranceOverrides.get(b.entrance) ?? b.entrance]));
+      }
       for (const removed of inventories) {
         const counts = Object.fromEntries(symbols.filter(s => !removed.includes(s)).map(s => [s, 100]));
         const items = new Map(Object.entries(counts).map(([s, n]) => [makePlayerItem(Items[s as keyof typeof Items], 0), n]));
-        const result = new Pathfinder(state.worlds, settings as any, items).run(null, { recursive: true });
+        const result = 'erBoss' in config
+          ? new Pathfinder(state.worlds, settings as any, new Map()).run(null, { assumedItems: items, recursive: true })
+          : new Pathfinder(state.worlds, settings as any, items).run(null, { recursive: true });
         const ws = result.ws[0];
-        samples.push({ settings: {...config, _prices: state.worlds[0].prices}, removed, counts, locations: [...ws.locations].sort(), events: [...ws.events].sort(), areas: ws.ages.map(age =>
+        samples.push({ settings: {...config, ...extra}, removed, counts, locations: [...ws.locations].sort(), events: [...ws.events].sort(), areas: ws.ages.map(age =>
           Object.fromEntries([...age.areas].map(([name, data]) => [name, [data.ootTime, data.mmTime + data.mmTime2 * 2 ** 32, data.flagsOn, data.flagsOff]]))) });
       }
     }

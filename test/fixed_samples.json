@@ -1,6 +1,7 @@
 [
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -57,6 +58,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -113,6 +115,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -169,6 +172,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -225,6 +229,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -281,6 +286,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -337,6 +343,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -393,6 +400,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -449,6 +457,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -504,6 +513,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -559,6 +569,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,
@@ -614,6 +625,7 @@
  },
  {
   "settings": {
+   "pondFishShuffle": true,
    "restoreBrokenActors": true,
    "shuffleMaskTrades": true,
    "divingGameRupeeShuffle": true,

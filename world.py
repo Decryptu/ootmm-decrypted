@@ -46,17 +46,22 @@ class OOTxMM(World):
         ut_slot_data = passthrough.get(self.game) if isinstance(passthrough, dict) else None
         if isinstance(ut_slot_data, dict) and isinstance(ut_slot_data.get("settings"), dict):
             self.ootmm_settings = dict(ut_slot_data["settings"])
-            if isinstance(ut_slot_data.get("prices"), dict):
-                self.prices = dict(ut_slot_data["prices"])
+            if isinstance(ut_slot_data.get("prices"), list):
+                self.prices = list(ut_slot_data["prices"])
             else:
                 self.prices = prices.generate(self.ootmm_settings, self.random)
+            if isinstance(ut_slot_data.get("entrances"), dict):
+                self.entrances = dict(ut_slot_data["entrances"])
+            else:
+                self.entrances = logic.shuffle_boss_entrances(self.ootmm_settings, self.random)
         else:
             self.ootmm_settings = ootmm_settings(self.options)
             if self.ootmm_settings["goal"] == "triforce":
                 self.ootmm_settings["triforceGoal"] = min(self.ootmm_settings["triforceGoal"],
                                                          self.ootmm_settings["triforcePieces"])
             self.prices = prices.generate(self.ootmm_settings, self.random)
-        self.logic = logic.build({**self.ootmm_settings, "_prices": self.prices})
+            self.entrances = logic.shuffle_boss_entrances(self.ootmm_settings, self.random)
+        self.logic = logic.build({**self.ootmm_settings, "_prices": self.prices, "_entrances": self.entrances})
         self.goal_items = rules.triforce_items(self.ootmm_settings)
         self.progression_items = self.logic.items | self.goal_items.keys()
 
@@ -116,6 +121,7 @@ class OOTxMM(World):
             "seed": f"{self.multiworld.seed_name}-{self.player}",
             "settings": self.ootmm_settings,
             "prices": self.prices,
+            "entrances": self.entrances,
             "gossip": getattr(self, "gossip_hints", []),
             "cosmetics": dict(self.options.cosmetics.value),
             "locations": {
@@ -129,8 +135,10 @@ class OOTxMM(World):
             json.dump(data, f)
 
     def fill_slot_data(self) -> Mapping[str, Any]:
-        # The player's OoTMM settings and shop prices, for the patch and Universal Tracker.
+        # The player's OoTMM settings, shop prices and boss entrances, for the patch and Universal Tracker.
         data: dict[str, Any] = {"settings": self.ootmm_settings, "prices": self.prices}
+        if self.entrances:
+            data["entrances"] = self.entrances
         if self.goal_items:
             data["local_triforce"] = {
                 str(location.address): location.item.code

@@ -15,9 +15,10 @@ from typing import Any, Union
 from . import ootxmm_staticdata
 
 AGES = ("child", "adult")
-TRAVERSAL_SETTINGS = {"ageChange"}
+TRAVERSAL_SETTINGS = {"ageChange", "erBoss"}
 AGE_CHANGE_EVENT = "OOT_TIME_TRAVEL_AT_WILL"
 ORIGIN = "OOT SPAWN"
+BOSS_ENTRANCES = {entry["entrance"]: entry for entry in ootxmm_staticdata.OOTxMMFill["bossEntrances"]}
 
 # Items OoTMM adds to the pool on top of the checks' vanilla items (EXTRA_ITEMS_OOT and EXTRA_ITEMS_MM in
 # packages/logic/src/world/transform.ts): their vanilla sources are not checks.
@@ -502,7 +503,34 @@ def region_name(area: str, age: str) -> str:
 def can_change_age(area: str) -> bool:
     return _areas[area]["game"] == "oot" and _areas[area].get("age_change", False)
 
-def _explore(specialize: _Specializer):
+
+def _boss_overrides(settings: Settings) -> tuple[dict[str, tuple[str, str]], dict[str, str]]:
+    """Return (from_area -> (old_to, new_to), eventClear -> boss_event) for shuffled boss doors."""
+    entrances = settings.get("_entrances") or {}
+    if not entrances:
+        return {}, {}
+    exit_swaps: dict[str, tuple[str, str]] = {}
+    spawn_events: dict[str, str] = {}
+    er_boss = _value(settings, "erBoss") != "none"
+    for src_name, dst_name in entrances.items():
+        src = BOSS_ENTRANCES[src_name]
+        dst = BOSS_ENTRANCES[dst_name]
+        exit_swaps[src["from"]] = (src["to"], dst["to"])
+        if er_boss and src["eventClear"]:
+            spawn_events[src["eventClear"]] = dst["event"]
+    return exit_swaps, spawn_events
+
+
+def _area_exits(area: str, exit_swaps: dict[str, tuple[str, str]]):
+    exits = _areas[area]["exits"]
+    swap = exit_swaps.get(area)
+    if swap is None:
+        return exits.items()
+    old_to, new_to = swap
+    return ((new_to if target == old_to else target, node) for target, node in exits.items())
+
+
+def _explore(specialize: _Specializer, exit_swaps: dict[str, tuple[str, str]], spawn_events: dict[str, str]):
     """Regions and events reachable from the spawn with every pool item."""
     areas = ootxmm_staticdata.OOTxMMRegionData.keys()
     # Both ages start at the spawn, as in OoTMM's pathfinder.
@@ -516,7 +544,7 @@ def _explore(specialize: _Specializer):
             if AGE_CHANGE_EVENT in events and can_change_age(area) and other not in regions:
                 regions.add(other)
                 changed = True
-            for target, node in _areas[area]["exits"].items():
+            for target, node in _area_exits(area, exit_swaps):
                 if target in areas and (target, age) not in regions and _met(specialize(node, age), events):
                     regions.add((target, age))
                     changed = True
@@ -524,6 +552,10 @@ def _explore(specialize: _Specializer):
                 if event not in events and _met(specialize(node, age), events):
                     events.add(event)
                     changed = True
+        for event_clear, boss_event in spawn_events.items():
+            if event_clear not in events and boss_event in events:
+                events.add(event_clear)
+                changed = True
     return regions, events
 
 def _items(cond: Condition, found: set[str]) -> None:
@@ -545,14 +577,15 @@ class Logic:
     items: the OoTMM item IDs some condition asks for, which are the progression items.
     """
     def __init__(self, settings: Settings, removed: set[str]):
+        exit_swaps, spawn_events = _boss_overrides(settings)
         # Start from every check's item and drop those whose check turns out unreachable, until it settles.
         items = pool_items((item for name, item in ootxmm_staticdata.OOTxMMCheckItems.items() if name not in removed), settings)
         while True:
-            regions, events = _explore(_Specializer(settings, items, None))
+            regions, events = _explore(_Specializer(settings, items, None), exit_swaps, spawn_events)
             specialize = _Specializer(settings, items, events)
             exits = {
                 (area, age): [
-                    (target, cond) for target, node in _areas[area]["exits"].items()
+                    (target, cond) for target, node in _area_exits(area, exit_swaps)
                     if (target, age) in regions and (cond := specialize(node, age)) is not False
                 ]
                 for area, age in sorted(regions)
@@ -566,6 +599,10 @@ class Logic:
                             continue
                         if (cond := specialize(node, age)) is not False:
                             targets.setdefault(name, []).append((area, age, cond))
+                if area == ORIGIN:
+                    for event_clear, boss_event in spawn_events.items():
+                        if boss_event in events:
+                            event_parents.setdefault(event_clear, []).append((ORIGIN, age, ("event", boss_event)))
             # The pool is the vanilla items of the checks that exist, so it depends on which can be reached.
             pool = pool_items((ootxmm_staticdata.OOTxMMCheckItems[name] for name in checks), settings)
             if pool == items:
@@ -612,8 +649,115 @@ def build(settings: Settings) -> Logic:
     """The graph for these settings. Players with the same logic settings, tricks and checks share one."""
     settings = normalize_shared_items(settings)
     removed = removed_checks(settings)
-    key = (tuple(settings.get("_prices", ootxmm_staticdata.OOTxMMLogic["prices"])), tuple(tuple(name for name in KEY_RING_SETTINGS[k] if _set_has(_value(settings, k), name))
-                 if k in KEY_RING_SETTINGS else _value(settings, k) for k in LOGIC_SETTINGS), tuple(sorted(settings["tricks"])), frozenset(removed))
+    entrances = tuple(sorted((settings.get("_entrances") or {}).items()))
+    key = (tuple(settings.get("_prices", ootxmm_staticdata.OOTxMMLogic["prices"])), entrances,
+           tuple(tuple(name for name in KEY_RING_SETTINGS[k] if _set_has(_value(settings, k), name))
+                 if k in KEY_RING_SETTINGS else _value(settings, k) for k in LOGIC_SETTINGS),
+           tuple(sorted(settings["tricks"])), frozenset(removed))
     if key not in _cache:
         _cache[key] = Logic(settings, removed)
     return _cache[key]
+
+
+def shuffle_boss_entrances(settings: Settings, random: Random) -> dict[str, str]:
+    """Shuffle the 12 boss-room doors for a player (full or ownGame), ensuring full reachability."""
+    mode = _value(settings, "erBoss")
+    if mode == "none":
+        return {}
+    from .time_logic import DISPLAY_NAME, TimeLogic, evaluate
+
+    settings = normalize_shared_items(settings)
+    own_game = mode == "ownGame"
+    names = sorted(BOSS_ENTRANCES)
+    identity = {name: name for name in names}
+    baseline = build({**settings, "_entrances": identity})
+    baseline_checks = set(baseline.checks)
+    baseline_goals = {event for event in ("OOT_GANON", "MM_MAJORA") if event in baseline.events}
+    all_items = pool_items((ootxmm_staticdata.OOTxMMCheckItems[c] for c in baseline_checks), settings)
+    all_counts = Counter({DISPLAY_NAME[item]: 100 for item in all_items if item in DISPLAY_NAME})
+
+    # Determine which ages can reach each boss door and which ages can clear each boss room.
+    specialize = _Specializer(settings, all_items, set(baseline.events))
+    door_ages = {
+        name: {age for age in AGES if (BOSS_ENTRANCES[name]["from"], age) in baseline.exits
+               and any(target == BOSS_ENTRANCES[name]["to"]
+                       for target, _ in baseline.exits[(BOSS_ENTRANCES[name]["from"], age)])}
+        for name in names
+    }
+    boss_ages: dict[str, set[str]] = {}
+    for name in names:
+        entry = BOSS_ENTRANCES[name]
+        boss_areas = set(entry["areas"])
+        boss_checks = set(entry["locations"]) & baseline_checks
+        boss_event = entry["event"]
+        ages: set[str] = set()
+        for age in AGES:
+            reached_areas = {entry["to"]}
+            local_events = set(baseline.events) - {boss_event}
+            changed = True
+            while changed:
+                changed = False
+                for area in list(reached_areas):
+                    for event, node in _areas[area]["events"].items():
+                        if event not in local_events and _met(specialize(node, age), local_events):
+                            local_events.add(event)
+                            changed = True
+                    for target, node in _areas[area]["exits"].items():
+                        if target in boss_areas and target not in reached_areas and _met(specialize(node, age), local_events):
+                            reached_areas.add(target)
+                            changed = True
+            if boss_event not in local_events:
+                continue
+            reached_checks = {
+                loc for area in reached_areas for loc, node in _areas[area]["locations"].items()
+                if loc in boss_checks and _met(specialize(node, age), local_events)
+            }
+            if boss_checks <= reached_checks:
+                ages.add(age)
+        boss_ages[name] = ages
+
+    compatible = {
+        src: [dst for dst in names
+              if (not own_game or BOSS_ENTRANCES[src]["game"] == BOSS_ENTRANCES[dst]["game"])
+              and (door_ages[src] & boss_ages[dst])]
+        for src in names
+    }
+    order = sorted(names, key=lambda src: (len(compatible[src]), src))
+
+    def find_matching() -> dict[str, str] | None:
+        assignment: dict[str, str] = {}
+        used: set[str] = set()
+
+        def backtrack(index: int) -> bool:
+            if index == len(order):
+                return True
+            src = order[index]
+            candidates = [dst for dst in compatible[src] if dst not in used]
+            random.shuffle(candidates)
+            for dst in candidates:
+                assignment[src] = dst
+                used.add(dst)
+                if backtrack(index + 1):
+                    return True
+                used.remove(dst)
+                del assignment[src]
+            return False
+
+        return assignment if backtrack(0) else None
+
+    for _ in range(100):
+        candidate = find_matching()
+        if candidate is None:
+            break
+        graph = build({**settings, "_entrances": candidate})
+        if not (baseline_checks <= set(graph.checks) and baseline_goals <= set(graph.events)):
+            continue
+        engine = TimeLogic(graph, 0)
+        reached, derived = engine.solve(all_counts)
+        if not all(derived.get(goal) for goal in baseline_goals):
+            continue
+        counts = all_counts + derived
+        if all(any((area, age) in reached and evaluate(cond, reached[(area, age)], counts) is not None
+                   for area, age, cond in graph.checks[check]) for check in baseline_checks):
+            return candidate
+    raise RuntimeError(f"Unable to find a valid boss entrance shuffle for erBoss={mode}")

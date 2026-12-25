@@ -7,17 +7,13 @@ A world a group can play a full multiworld with: generation in Archipelago, a pa
 
 ## In progress
 
-| Item | Notes |
-|---|---|
-| Dolphin + Virtual Console | Supported as an alternative to BizHawk: the host helper builds Dolphin patches, and OOTxMM Dolphin Setup and Client in the launcher install the ROM and connect. Item delivery in both games and game switching work. The pause screen background is wrong on the Virtual Console. Next: a full multiworld session on Dolphin. |
+None.
 
 The hub lists every changed setting it cannot import. Newly ported settings can be imported once they are in `options.py`.
 
 ## Planned
 
-| Item | Notes |
-|---|---|
-| Boss entrance shuffle (`erBoss`) | Shuffle the 12 boss-room doors as two-way pairs per player (`full` or `ownGame`). Keep those exits symbolic in the logic export and swap them in `logic.py`. Follow OoTMM's dungeon-item rules when `erBoss` is on (`randomizer/util.ts`: own-dungeon keys, boss keys and stray fairies) and tie blue-warp rewards to the boss beaten. The ROM patch must receive the pairing; check first whether `ap-patch.ts` can pass entrance overrides to OoTMM, since that may need an OoTMM patch. Add reference samples from OoTMM's solver with boss shuffle on. |
+None.
 
 ## Decisions
 - Keep the game name `OOTxMM` and upstream's file layout, so Quasky's work can still be merged if AP-OOTMM resumes ([Syncing upstream](DEVELOPMENT.md#syncing-upstream)).

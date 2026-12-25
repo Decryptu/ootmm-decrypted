@@ -59,8 +59,8 @@ PortedChecks = [
 # The completion condition, ported in rules.py.
 PortedGoal = ["goal", "triforceGoal", "triforcePieces"]
 
-# Per-area age switching and clock propagation in logic.py and time_logic.py.
-PortedTraversal = ["ageChange"]
+# Per-area age switching, boss entrance shuffle and clock propagation in logic.py and time_logic.py.
+PortedTraversal = ["ageChange", "erBoss"]
 
 PortedShops = ["shopShuffleOot", "shopShuffleMm", "priceOotShops", "priceMmShops"]
 
