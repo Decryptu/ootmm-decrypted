@@ -2,7 +2,7 @@
 
 Play Ocarina of Time and Majora's Mask in one ROM, sharing items through an Archipelago multiworld. This world uses OoTMM v33.0's regions, checks, items and logic.
 
-Your checks can contain items for other players, and their checks can send items into your game. Choose Ganon, Majora, either boss, or both as your goal. Boss completion is kept on the Archipelago server across client restarts.
+Your checks can contain items for other players, and their checks can send items into your game. Choose Ganon, Majora, either boss, both bosses, Triforce Hunt, or Triforce Quest as your goal. Goal progress is kept on the Archipelago server across client restarts.
 
 ## Supported settings
 
@@ -12,8 +12,6 @@ Only vanilla dungeons and the US Deku Palace layout are supported. Master Quest 
 
 Gossip stones share hints from the Archipelago multiworld. Way of the Hero hints point to checks required for the group to finish. A foolish region has no progression placements. Item hints tell you where a progression item is and who receives it if it belongs to another player. A location marked `P2` is in slot 2's world. Stones can repeat hints. Archipelago's `!hint` command is also available.
 
-## Current status
+## Getting started
 
-This is a development build pending a full multiworld play session. Assisted candidate tests verify actual OoT/MM checks, bidirectional item exchange, a cross-game entrance, native key/fairy counters and real Majora/Ganon victory reporting. Server progress survives a restart between the two boss victories and the both-boss slot completes. Earlier-seed tests cover native-save recovery and return travel. A complete unmodified route, wider item/ability coverage, the opposite boss order and other goal settings still need gameplay verification.
-
-Follow the setup guide to install the world, choose settings, obtain your player's patch and connect through Archipelago's BizHawk Client, the OOTxMM Project64 Client on Luna's Project64 (Windows), or the OOTxMM Dolphin Client on Dolphin.
+Follow the setup guide to install the world, choose settings, obtain your player's patch and connect through Archipelago's BizHawk Client, the OOTxMM Project64 Client on Luna's Project64 (Windows), or the OOTxMM Dolphin Client on Dolphin (experimental).

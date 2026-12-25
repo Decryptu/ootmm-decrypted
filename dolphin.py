@@ -690,6 +690,7 @@ class Bridge:
             data = base64.b64decode(req["value"])
             if req["domain"] != "RDRAM" or req["address"] < 0 or req["address"] + len(data) > RDRAM_SIZE:
                 raise ValueError(f"Cannot write {req['domain']} {req['address']:#x} on Dolphin")
+            self.locate_rdram()
             self.dolphin.write_bytes(self.rdram_base + req["address"], data)
             return {"type": "WRITE_RESPONSE"}
         if kind == "DISPLAY_MESSAGE":
